@@ -4,9 +4,20 @@ const { Pool } = pg
 
 export function createDatabase(options = {}) {
   const connectionString = options.connectionString || process.env.DATABASE_URL
-  if (!connectionString) throw new Error('DATABASE_URL is required')
+  const connection = connectionString
+    ? { connectionString }
+    : {
+      host: process.env.PGHOST,
+      port: Number(process.env.PGPORT || 5432),
+      user: process.env.PGUSER,
+      password: process.env.PGPASSWORD,
+      database: process.env.PGDATABASE,
+    }
+  if (!connectionString && (!connection.host || !connection.user || !connection.password || !connection.database)) {
+    throw new Error('DATABASE_URL or PGHOST/PGUSER/PGPASSWORD/PGDATABASE is required')
+  }
   const pool = new Pool({
-    connectionString,
+    ...connection,
     max: Number(options.max ?? process.env.DB_POOL_SIZE ?? 10),
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: Number(options.connectionTimeoutMillis ?? 5_000),

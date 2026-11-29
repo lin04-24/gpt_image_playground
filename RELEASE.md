@@ -1,3 +1,21 @@
+# V4.2.1（2026-11-29）
+
+### 功能
+- 修复云端 Docker Compose 部署中 PostgreSQL 密码含 URL 保留字符时，API/Worker 在数据库连接串解析阶段报 `ERR_INVALID_URL` 的问题。
+
+### 实现说明
+- `gip-api` 和 `gip-worker` 改用独立的 `PGHOST`、`PGPORT`、`PGUSER`、`PGPASSWORD`、`PGDATABASE` 环境变量，不再把 `POSTGRES_PASSWORD` 直接拼进 `DATABASE_URL`。
+- 数据库客户端同时支持上述独立字段和既有 `DATABASE_URL`；新增回归测试，验证密码包含 `@:/?#%` 等字符时仍原样传给 `pg`。
+
+### 升级说明
+- 数据库结构、持久化字段和公开 API 均未改变，无需数据库迁移。保留现有 `POSTGRES_PASSWORD` 和 PostgreSQL 数据卷，在 `deploy/cloud` 执行 `docker compose up -d --build --force-recreate gip-api gip-worker`。
+- 自行提供 `DATABASE_URL` 的部署继续使用原配置方式；连接串中的用户名和密码需按 URL 规则编码。
+
+### 验证
+- `npm run build` 通过。
+- `npm test` 通过（36 个测试文件，272 项测试）。
+- `docker compose config --quiet` 通过，并使用含 URL 保留字符的模拟密码核对 API、Worker 与 PostgreSQL 的密码配置一致。
+
 # V4.2.0（2026-09-03）
 
 ### 功能

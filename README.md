@@ -1,5 +1,15 @@
 # GPT Image Playground
 
+## V4.2.1 功能情况
+
+V4.2.1 修复云端部署中 PostgreSQL 密码含 URL 保留字符时 API/Worker 启动失败的问题，版本标签为 `V4.2.1`。
+
+- Compose 现在向 API 和 Worker 分别传递 `PGHOST`、`PGPORT`、`PGUSER`、`PGPASSWORD`、`PGDATABASE`，避免将密码直接拼入 `DATABASE_URL`。
+- 数据库客户端继续支持外部部署使用 `DATABASE_URL`；数据库结构与公开 API 未改变，无需迁移。
+- 升级时保持现有 `POSTGRES_PASSWORD`，在 `deploy/cloud` 执行 `docker compose up -d --build --force-recreate gip-api gip-worker`。
+
+验证：`npm run build`、`npm test`（36 个测试文件，272 项测试）和 `docker compose config --quiet` 均已通过；另用含 URL 保留字符的模拟密码验证了 Compose 配置传递。
+
 ## V4.2.0 功能情况
 
 V4.2.0 完成云端部署镜像瘦身，版本标签为 `V4.2.0`。
