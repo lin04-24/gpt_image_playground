@@ -977,7 +977,8 @@ export default function InputBar() {
       const rangeRect = domRange.getBoundingClientRect()
       const elRect = el.getBoundingClientRect()
       if (rangeRect.width === 0 && rangeRect.height === 0) return
-      setMenuLeft(rangeRect.left - elRect.left)
+      const maxLeft = Math.max(0, elRect.width - 256)
+      setMenuLeft(Math.min(Math.max(0, rangeRect.left - elRect.left), maxLeft))
     }
     document.addEventListener('selectionchange', handleSelectionChange)
     return () => document.removeEventListener('selectionchange', handleSelectionChange)
@@ -1431,7 +1432,7 @@ export default function InputBar() {
           {/* 输入框 */}
           <div className="relative grid">
             {showAtImageMenu && (
-              <div style={{ left: `${menuLeft}px` }} className="absolute bottom-full z-50 mb-2 w-64 overflow-hidden rounded-2xl border border-gray-200/70 bg-white/95 p-1.5 shadow-xl ring-1 ring-black/5 backdrop-blur-xl dark:border-white/[0.08] dark:bg-gray-900/95 dark:ring-white/10">
+              <div style={{ left: `${menuLeft}px` }} className="absolute bottom-full z-50 mb-2 w-64 max-w-full overflow-hidden rounded-2xl border border-gray-200/70 bg-white/95 p-1.5 shadow-xl ring-1 ring-black/5 backdrop-blur-xl animate-dropdown-up dark:border-white/[0.08] dark:bg-gray-900/95 dark:ring-white/10">
                 <div className="px-2 pb-1 pt-0.5 text-[11px] text-gray-400 dark:text-gray-500">选择图片引用</div>
                 <div className="max-h-56 overflow-y-auto custom-scrollbar">
                   {atImageOptions.map((option, optionIndex) => (
@@ -1570,7 +1571,36 @@ export default function InputBar() {
               </div>
             </div>
             <div className="mt-3">
-              {renderParams('grid-cols-2 sm:grid-cols-6')}
+              {renderParams('grid-cols-2 sm:grid-cols-3 md:grid-cols-6')}
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-gray-100/80 pt-3 dark:border-white/[0.06]">
+              <span className="hidden sm:inline text-[11px] text-gray-400 dark:text-gray-500">
+                {settings.enterSubmit
+                  ? '按 Enter 提交，Shift + Enter 换行'
+                  : /Mac|iPod|iPhone|iPad/.test(navigator.platform)
+                    ? '按 ⌘ + Enter 提交，Enter 换行'
+                    : '按 Ctrl + Enter 提交，Enter 换行'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (hasSubmitApiConfig) {
+                    setDrawerOpen(false)
+                    submitCurrentMode()
+                    return
+                  }
+                  setDrawerOpen(false)
+                  setShowSettings(true)
+                }}
+                disabled={hasSubmitApiConfig ? !canSubmit : false}
+                aria-label={submitButtonAriaLabel}
+                className="flex h-10 w-full sm:w-auto sm:min-w-[120px] items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 text-xs font-medium text-white shadow-sm transition-all hover:bg-gray-700 hover:shadow active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white dark:disabled:bg-white/[0.06]"
+              >
+                <span>{hasSubmitApiConfig ? (maskDraft ? '遮罩编辑' : '生成图像') : '前往配置 API'}</span>
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                </svg>
+              </button>
             </div>
           </div>
 
@@ -1598,6 +1628,7 @@ export default function InputBar() {
         <InputBatchBars
           showFavoriteCollectionBatchBar={showFavoriteCollectionBatchBar}
           showTaskBatchBar={showTaskBatchBar}
+          selectedFavoriteCollectionCount={selectedFavoriteCollectionIds.length}
           selectedTaskIds={selectedTaskIds}
           tasks={tasks}
           clearFavoriteCollectionSelection={clearFavoriteCollectionSelection}
@@ -1617,7 +1648,7 @@ export default function InputBar() {
             type="button"
             onClick={() => setDrawerOpen(true)}
             aria-label="打开生图参数抽屉"
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl sm:rounded-full px-3 py-1.5 text-left transition-colors hover:bg-gray-100/70 dark:hover:bg-white/[0.05]"
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl sm:rounded-full px-3 py-1.5 text-left transition-colors hover:bg-gray-100/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:hover:bg-white/[0.05]"
           >
             <svg className="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
@@ -1644,7 +1675,7 @@ export default function InputBar() {
               onClick={() => hasSubmitApiConfig ? submitCurrentMode() : setShowSettings(true)}
               disabled={hasSubmitApiConfig ? !canSubmit : false}
               aria-label={submitButtonAriaLabel}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white shadow-sm transition-all hover:bg-gray-700 hover:shadow disabled:cursor-not-allowed disabled:bg-gray-300 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white dark:disabled:bg-white/[0.06] disabled:opacity-60"
+              className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white shadow-sm transition-all hover:bg-gray-700 hover:shadow active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:active:scale-100 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white dark:disabled:bg-white/[0.06] disabled:opacity-60"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />

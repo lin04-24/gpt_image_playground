@@ -39,7 +39,7 @@ function CoverThumbnail({ task }: { task?: TaskRecord }) {
     }
   }, [imageId])
 
-  if (src) return <img src={src} alt="" className="h-full w-full object-cover" />
+  if (src) return <img src={src} alt="" className="h-full w-full object-cover animate-fade-in" />
   return (
     <div className="flex h-full w-full items-center justify-center bg-yellow-50 text-yellow-500 dark:bg-[#2a2211] dark:text-yellow-500">
       <FavoriteIcon filled className="h-8 w-8 opacity-80" />
@@ -220,7 +220,7 @@ export function FavoriteCollectionOverviewCard({
       </div>
       <article
         ref={cardRef}
-        className={`relative bg-white dark:bg-gray-900 rounded-xl border overflow-hidden cursor-pointer touch-pan-y duration-200 hover:shadow-lg dark:hover:bg-gray-800/80 ${!isSwiping ? 'transition-[box-shadow,border-color,background-color,transform]' : 'transition-[box-shadow,border-color,background-color]'} ${isSelected ? 'border-blue-500 shadow-md ring-2 ring-blue-500/50' : 'border-gray-200 dark:border-white/[0.08] hover:border-gray-300 dark:hover:border-white/[0.18]'}`}
+        className={`task-card relative bg-white dark:bg-gray-900 rounded-xl border overflow-hidden cursor-pointer touch-pan-y duration-200 dark:hover:bg-gray-800/80 ${!isSwiping ? 'transition-[box-shadow,border-color,background-color,transform]' : 'transition-[box-shadow,border-color,background-color]'} ${isSelected ? 'border-blue-500 shadow-md ring-2 ring-blue-500/50' : 'border-gray-200 dark:border-white/[0.08] hover:border-gray-300 dark:hover:border-white/[0.18]'}`}
         onClick={(e) => {
           if (Date.now() < suppressClickUntilRef.current || Date.now() < suppressSwipeClickUntilRef.current) {
             e.preventDefault()
@@ -240,8 +240,8 @@ export function FavoriteCollectionOverviewCard({
         onTouchEnd={handleTouchEnd}
         onTouchCancel={resetSwipe}
       >
-        <div className="flex h-40">
-          <div className="w-40 min-w-[10rem] h-full bg-gray-100 dark:bg-black/20 relative flex items-center justify-center overflow-hidden flex-shrink-0">
+        <div className="flex h-36 min-[380px]:h-40">
+          <div className="w-32 min-w-[8rem] min-[380px]:w-40 min-[380px]:min-w-[10rem] h-full bg-gray-100 dark:bg-black/20 relative flex items-center justify-center overflow-hidden flex-shrink-0">
             <CoverThumbnail task={coverTask} />
           </div>
           <div className="flex-1 p-3 flex flex-col min-w-0">
@@ -263,7 +263,7 @@ export function FavoriteCollectionOverviewCard({
                   <span className="truncate" title={card.name}>{card.name}</span>
                 )}
               </div>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">{card.tasks.length} 条任务</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-2 tabular-nums">{card.tasks.length} 条任务</p>
             </div>
             <div className="mt-auto flex items-center justify-end gap-1">
               {!isVirtualAll && card.collection && (

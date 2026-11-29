@@ -7,6 +7,8 @@ import {
 } from '../../store'
 import { ALL_FAVORITES_COLLECTION_ID } from '../../lib/favoriteState'
 import { useDragSelect } from '../../hooks/useDragSelect'
+import { useGridLayoutTransition } from '../../hooks/useGridLayoutTransition'
+import { useReduceMotion } from '../../hooks/useReduceMotion'
 import { FavoriteIcon } from '../icons'
 import { FavoriteCollectionOverviewCard } from './FavoriteCollectionOverviewCard'
 import { getCollectionTasks, getLatestCoverTask, type CollectionCard } from './favoriteUtils'
@@ -25,6 +27,8 @@ export function FavoriteCollectionsView() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingName, setEditingName] = useState('')
   const suppressClickUntilRef = useRef(0)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const animateLayout = !useReduceMotion()
   
   const cards = useMemo<CollectionCard[]>(() => {
     const allTasks = getCollectionTasks(ALL_FAVORITES_COLLECTION_ID, tasks, defaultFavoriteCollectionId)
@@ -44,6 +48,8 @@ export function FavoriteCollectionsView() {
     const lowerQuery = searchQuery.toLowerCase()
     return cards.filter(c => c.name.toLowerCase().includes(lowerQuery))
   }, [cards, searchQuery])
+  const collectionOrderKey = useMemo(() => filteredCards.map((card) => card.id).join('\0'), [filteredCards])
+  useGridLayoutTransition(gridRef, animateLayout, collectionOrderKey, 'favoriteCollectionId')
 
   const handleCollectionSelectionChange = useCallback((ids: string[]) => {
     setSelectedFavoriteCollectionIds(ids)
@@ -122,12 +128,12 @@ export function FavoriteCollectionsView() {
   return (
     <div data-favorite-collections-root className="relative min-h-[50vh]">
       {filteredCards.length === 0 ? (
-        <div className="py-32 text-center text-gray-400 dark:text-gray-500">
+        <div className="py-20 text-center text-gray-400 dark:text-gray-500">
           <FavoriteIcon className="mx-auto mb-4 h-12 w-12 text-gray-300 dark:text-gray-600" />
           <p className="text-sm">{cards.length === 0 ? '还没有收藏的图片' : '没有找到匹配的收藏夹'}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 pb-10">
+        <div ref={gridRef} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 pb-10">
           {filteredCards.map((card) => {
             const coverTask = getLatestCoverTask(card.tasks)
             const isVirtualAll = card.id === ALL_FAVORITES_COLLECTION_ID

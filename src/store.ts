@@ -239,7 +239,7 @@ interface AppState {
   dismissSupportPrompt: () => void
 
   // Toast
-  toast: { message: string; type: ToastType } | null
+  toast: { id: number; message: string; type: ToastType } | null
   showToast: (message: string, type?: ToastType) => void
 
   // Confirm dialog
@@ -326,6 +326,8 @@ async function deleteStoredImageIfUnreferenced(imageId: string) {
     })
   }
 }
+
+let nextToastId = 1
 
 export const useStore = create<AppState>()(
   persist(
@@ -617,7 +619,7 @@ export const useStore = create<AppState>()(
       toast: null,
       showToast: (message, type = 'info') => {
         const toastMessage = getToastMessage(message, type)
-        const toast = { message: toastMessage, type }
+        const toast = { id: nextToastId++, message: toastMessage, type }
         set({ toast })
         setTimeout(() => {
           set((s) => (s.toast === toast ? { toast: null } : s))

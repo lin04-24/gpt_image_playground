@@ -62,7 +62,7 @@ export default function HelpModal({ isFavoriteCollectionOverview = false, onClos
           {isFavoriteCollectionOverview ? (
             <>
               <section>
-                <h4 className="mb-4 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                <h4 className="mb-2 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                   <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
                   </svg>
@@ -82,7 +82,7 @@ export default function HelpModal({ isFavoriteCollectionOverview = false, onClos
                 </div>
               </section>
               <section>
-                <h4 className="mb-4 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                <h4 className="mb-2 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                   <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
@@ -96,7 +96,7 @@ export default function HelpModal({ isFavoriteCollectionOverview = false, onClos
           ) : isMobile ? (
             <>
               <section>
-                <h4 className="mb-4 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                <h4 className="mb-2 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                   <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
                   </svg>
@@ -107,7 +107,7 @@ export default function HelpModal({ isFavoriteCollectionOverview = false, onClos
                 </div>
               </section>
               <section>
-                <h4 className="mb-4 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                <h4 className="mb-2 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                   <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
@@ -121,7 +121,7 @@ export default function HelpModal({ isFavoriteCollectionOverview = false, onClos
           ) : (
             <>
               <section>
-                <h4 className="mb-4 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                <h4 className="mb-2 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                   <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
                   </svg>
@@ -137,7 +137,7 @@ export default function HelpModal({ isFavoriteCollectionOverview = false, onClos
                 </div>
               </section>
               <section>
-                <h4 className="mb-4 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                <h4 className="mb-2 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
                   <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
@@ -146,6 +146,19 @@ export default function HelpModal({ isFavoriteCollectionOverview = false, onClos
                 <div className="space-y-4">
                   <p>选中一个或多个任务后，页面底部会出现操作栏，支持<strong className="text-gray-500 dark:text-gray-400 font-medium">取消选择</strong>、<strong className="text-blue-500 dark:text-blue-400 font-medium">全选任务</strong>、<strong className="text-purple-500 dark:text-purple-400 font-medium">反选任务</strong>、<strong className="text-yellow-500 dark:text-yellow-400 font-medium">编辑收藏夹</strong>、<strong className="text-green-500 dark:text-green-400 font-medium">下载选中</strong>，和<strong className="text-red-500 dark:text-red-400 font-medium">删除选中</strong>。</p>
                 </div>
+              </section>
+              <section>
+                <h4 className="mb-2 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
+                  <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                  常用快捷操作
+                </h4>
+                <ul className="list-disc pl-4 space-y-2">
+                  <li>输入提示词时键入 <kbd className="px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-mono">@</kbd> 可快速引用参考图。</li>
+                  <li>查看大图时按 <kbd className="px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-sans">←</kbd> / <kbd className="px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-sans">→</kbd> 切换，按 <kbd className="px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-sans">Esc</kbd> 关闭弹窗。</li>
+                  <li>遮罩编辑时按住 <kbd className="px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-sans">Alt</kbd> 可滚轮缩放与拖拽画布。</li>
+                </ul>
               </section>
             </>
           )}

@@ -98,6 +98,24 @@ body.drag-selecting * {
   animation: task-card-enter 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* 骨架屏占位呼吸闪烁：减动效开启时退化为静止底色 */
+@keyframes skeleton-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.skeleton-shimmer {
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+html.reduce-motion .skeleton-shimmer {
+  animation: none;
+}
+
 /* 流光环形边框：生成中任务卡片的光柱，conic-gradient 沿边框匀速绕圈 */
 @property --border-beam-angle {
   syntax: '<angle>';
@@ -385,6 +403,30 @@ input[type="number"] {
   animation: toast-enter 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes toast-exit {
+  0% { transform: translate(-50%, 0); opacity: 1; }
+  100% { transform: translate(-50%, 12px); opacity: 0; }
+}
+.toast-exit {
+  animation: toast-exit 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes batch-bar-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-batch-bar-in {
+  animation: batch-bar-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes context-menu-in {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+.animate-context-menu-in {
+  animation: context-menu-in 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 /* ===== 弹窗通用动画 ===== */
 
 /* 背景遮罩淡入 */
@@ -498,16 +540,24 @@ input[type="number"] {
 @keyframes dropdown-item-in {
   from { opacity: 0; transform: translateY(-5px); }
 }
+@keyframes dropdown-item-in-up {
+  from { opacity: 0; transform: translateY(5px); }
+}
 .select-menu-item {
   animation: dropdown-item-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: calc(var(--stagger-i, 0) * 30ms);
+}
+.select-menu-up .select-menu-item {
+  animation-name: dropdown-item-in-up;
 }
 /* 无障碍联动：减动效生效（应用内强制开关或系统设置）时下拉动画即时呈现 */
 html.reduce-motion .animate-dropdown-down,
 html.reduce-motion .animate-dropdown-up,
 html.reduce-motion .animate-dropdown-down-out,
 html.reduce-motion .animate-dropdown-up-out,
-html.reduce-motion .select-menu-item {
+html.reduce-motion .select-menu-item,
+html.reduce-motion .animate-batch-bar-in,
+html.reduce-motion .animate-context-menu-in {
   animation: none !important;
 }
 

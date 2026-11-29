@@ -10,8 +10,8 @@ export default function DragUploadOverlay({
   if (!visible) return null
 
   return (
-    <div className="fixed inset-0 z-[100] bg-white/60 dark:bg-gray-900/60 backdrop-blur-md flex flex-col items-center justify-center pointer-events-none">
-      <div className="flex flex-col items-center gap-4 p-8 rounded-3xl">
+    <div className="fixed inset-0 z-[100] bg-white/60 dark:bg-gray-900/60 backdrop-blur-md flex flex-col items-center justify-center pointer-events-none animate-fade-in">
+      <div className="flex flex-col items-center gap-4 p-8 rounded-3xl animate-modal-in">
         <div className={`w-20 h-20 rounded-full border-2 border-dashed flex items-center justify-center ${
           atImageLimit ? 'bg-red-50 dark:bg-red-500/10 border-red-300' : 'bg-blue-50 dark:bg-blue-500/10 border-blue-400'
         }`}>

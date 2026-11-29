@@ -40,6 +40,7 @@ function BatchActionButton({
 export default function InputBatchBars({
   showFavoriteCollectionBatchBar,
   showTaskBatchBar,
+  selectedFavoriteCollectionCount,
   selectedTaskIds,
   tasks,
   clearFavoriteCollectionSelection,
@@ -56,6 +57,7 @@ export default function InputBatchBars({
 }: {
   showFavoriteCollectionBatchBar: boolean
   showTaskBatchBar: boolean
+  selectedFavoriteCollectionCount: number
   selectedTaskIds: string[]
   tasks: TaskRecord[]
   clearFavoriteCollectionSelection: () => void
@@ -72,7 +74,7 @@ export default function InputBatchBars({
 }) {
   if (showFavoriteCollectionBatchBar) {
     return (
-      <div className="flex justify-center mb-3">
+      <div className="flex justify-center mb-3 animate-batch-bar-in">
         <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur max-sm:backdrop-blur-none max-sm:bg-white/95 max-sm:dark:bg-gray-800/95 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-lg rounded-full flex items-center p-1 border border-gray-200/50 dark:border-white/10 pointer-events-auto">
           <BatchActionButton
             onClick={clearFavoriteCollectionSelection}
@@ -83,6 +85,9 @@ export default function InputBatchBars({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </BatchActionButton>
+          <span className="px-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 tabular-nums select-none whitespace-nowrap">
+            已选 {selectedFavoriteCollectionCount}
+          </span>
           <div className="w-px h-5 bg-gray-200 dark:bg-white/20 mx-1"></div>
           <BatchActionButton
             onClick={onSelectAllVisibleFavoriteCollections}
@@ -132,8 +137,8 @@ export default function InputBatchBars({
   if (!showTaskBatchBar) return null
 
   return (
-    <div className="flex justify-center mb-3">
-      <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-lg rounded-full flex items-center p-1 border border-gray-200/50 dark:border-white/10 pointer-events-auto">
+    <div className="flex justify-center mb-3 animate-batch-bar-in">
+      <div className="bg-white/90 dark:bg-gray-800/90 backdrop-blur max-sm:backdrop-blur-none max-sm:bg-white/95 max-sm:dark:bg-gray-800/95 shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-lg rounded-full flex items-center p-1 border border-gray-200/50 dark:border-white/10 pointer-events-auto">
         <BatchActionButton
           onClick={clearSelection}
           className="p-2 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
@@ -143,6 +148,9 @@ export default function InputBatchBars({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </BatchActionButton>
+        <span className="px-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 tabular-nums select-none whitespace-nowrap">
+          已选 {selectedTaskIds.length}
+        </span>
         <div className="w-px h-5 bg-gray-200 dark:bg-white/20 mx-1"></div>
         <BatchActionButton
           onClick={onSelectAllVisibleTasks}

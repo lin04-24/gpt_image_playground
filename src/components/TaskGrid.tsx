@@ -332,6 +332,33 @@ export default function TaskGrid() {
     }
   }, [clearSelection])
 
+  if (!filteredTasks.length && backendEnabled && (!backendPage.initialized || backendPage.stale)) {
+    return (
+      <div className="min-h-[50vh]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pb-10" aria-busy="true" aria-label="正在加载任务">
+          {Array.from({ length: 6 }, (_, index) => (
+            <div
+              key={index}
+              className="skeleton-shimmer flex h-36 min-[380px]:h-40 overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-white/[0.08] dark:bg-gray-900"
+            >
+              <div className="w-32 min-w-[8rem] min-[380px]:w-40 min-[380px]:min-w-[10rem] h-full shrink-0 bg-gray-100 dark:bg-white/[0.04]" />
+              <div className="flex flex-1 flex-col p-3 gap-2.5">
+                <div className="space-y-2">
+                  <div className="h-3.5 w-11/12 rounded bg-gray-100 dark:bg-white/[0.06]" />
+                  <div className="h-3.5 w-3/4 rounded bg-gray-100 dark:bg-white/[0.06]" />
+                </div>
+                <div className="mt-auto flex gap-1.5">
+                  <div className="h-5 w-14 rounded bg-gray-100 dark:bg-white/[0.05]" />
+                  <div className="h-5 w-12 rounded bg-gray-100 dark:bg-white/[0.05]" />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
   if (!filteredTasks.length) {
     return (
       <div className="text-center py-20 text-gray-400 dark:text-gray-500">
@@ -392,11 +419,11 @@ export default function TaskGrid() {
             title="上一页"
             disabled={backendPage.loading || backendPage.page <= 1}
             onClick={() => setBackendPage(backendPage.page - 1)}
-            className="flex h-9 w-9 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/[0.08] dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/[0.06]"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-50 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 dark:border-white/[0.08] dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/[0.06]"
           >
             <ChevronLeftIcon className="h-4 w-4" />
           </button>
-          <span className="flex min-w-[8.5rem] items-center justify-center gap-1.5 text-sm text-gray-600 dark:text-gray-300">
+          <span className="flex min-w-[8.5rem] items-center justify-center gap-1.5 text-sm tabular-nums text-gray-600 dark:text-gray-300">
             第
             <input
               type="text"
@@ -411,7 +438,7 @@ export default function TaskGrid() {
                 if (e.key === 'Enter') commitPageJump()
                 if (e.key === 'Escape') setPageInput(String(backendPage.page))
               }}
-              className="h-9 w-14 rounded-md border border-gray-200 bg-white text-center text-sm text-gray-600 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-white/[0.08] dark:bg-gray-900 dark:text-gray-300"
+              className="h-9 w-14 rounded-xl border border-gray-200 bg-white text-center text-sm tabular-nums text-gray-600 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-white/[0.08] dark:bg-gray-900 dark:text-gray-300"
             />
             / {backendPage.totalPages} 页
           </span>
@@ -421,7 +448,7 @@ export default function TaskGrid() {
             title="下一页"
             disabled={backendPage.loading || backendPage.page >= backendPage.totalPages}
             onClick={() => setBackendPage(backendPage.page + 1)}
-            className="flex h-9 w-9 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/[0.08] dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/[0.06]"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 transition hover:bg-gray-50 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 dark:border-white/[0.08] dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/[0.06]"
           >
             <ChevronRightIcon className="h-4 w-4" />
           </button>

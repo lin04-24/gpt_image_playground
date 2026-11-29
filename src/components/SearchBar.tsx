@@ -3,7 +3,7 @@ import { clearFailedTasks, clearRunningTasks, useStore, taskMatchesFilterStatus,
 import { ALL_FAVORITES_COLLECTION_ID, getTaskFavoriteCollectionIds } from '../lib/favoriteState'
 import { useTooltip } from '../hooks/useTooltip'
 import Select from './Select'
-import { ChevronLeftIcon, CollectionManageIcon, FavoriteIcon, TrashIcon } from './icons'
+import { ChevronLeftIcon, CloseIcon, CollectionManageIcon, FavoriteIcon, TrashIcon } from './icons'
 import ViewportTooltip from './ViewportTooltip'
 
 function SearchActionButton({
@@ -93,6 +93,14 @@ export default function SearchBar() {
   }, [searchQuery])
 
   useEffect(() => () => clearTimeout(commitTimerRef.current), [])
+
+  const handleClearSearch = () => {
+    clearTimeout(commitTimerRef.current)
+    lastCommittedRef.current = ''
+    setInputValue('')
+    setSearchQuery('')
+    inputRef.current?.focus()
+  }
 
   const handleInputChange = (value: string) => {
     setInputValue(value)
@@ -191,12 +199,12 @@ export default function SearchBar() {
   }
 
   return (
-    <div ref={rootRef} data-no-drag-select className="mt-6 mb-4 flex gap-3">
+    <div ref={rootRef} data-no-drag-select className="mt-6 mb-4 flex gap-2 sm:gap-3">
       <div className="flex gap-2 flex-shrink-0 z-20">
         <SearchActionButton
           tooltip={favoriteTooltip}
           onClick={handleFavoriteClick}
-          className={`p-2.5 rounded-xl border transition-all ${
+          className={`p-2.5 rounded-xl border transition-all active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 ${
             filterFavorite
               ? 'border-yellow-400 bg-yellow-50 dark:bg-yellow-500/10 text-yellow-500'
               : 'border-gray-200 dark:border-white/[0.08] bg-white dark:bg-gray-900 text-gray-400 hover:bg-gray-50 dark:hover:bg-white/[0.06]'
@@ -208,14 +216,14 @@ export default function SearchBar() {
           <SearchActionButton
             tooltip="管理收藏夹"
             onClick={openManageCollectionsModal}
-            className="p-2.5 rounded-xl border border-gray-200 dark:border-white/[0.08] bg-white dark:bg-gray-900 text-gray-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] transition-all"
+            className="p-2.5 rounded-xl border border-gray-200 dark:border-white/[0.08] bg-white dark:bg-gray-900 text-gray-400 hover:bg-gray-50 dark:hover:bg-white/[0.06] active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 transition-all"
           >
             <CollectionManageIcon className="w-5 h-5" />
           </SearchActionButton>
         )}
         {!inCollectionOverview && (
           <>
-            <div className="relative w-[88px]">
+            <div className="relative w-[96px]">
               <Select
                 value={filterStatus}
                 onChange={handleStatusChange}
@@ -239,7 +247,7 @@ export default function SearchBar() {
                 aria-label={isFailedFilter
                   ? failedCount > 0 ? `清除 ${failedCount} 条失败记录` : '没有失败记录'
                   : runningCount > 0 ? `清除 ${runningCount} 条生成中任务` : '没有生成中的任务'}
-                className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-400 transition-all hover:bg-gray-50 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:bg-white disabled:hover:text-gray-400 dark:border-white/[0.08] dark:bg-gray-900 dark:text-gray-500 dark:hover:bg-white/[0.06] dark:hover:text-gray-300 dark:disabled:hover:bg-gray-900 dark:disabled:hover:text-gray-500"
+                className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-400 transition-all hover:bg-gray-50 hover:text-gray-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:opacity-55 disabled:active:scale-100 disabled:hover:bg-white disabled:hover:text-gray-400 dark:border-white/[0.08] dark:bg-gray-900 dark:text-gray-500 dark:hover:bg-white/[0.06] dark:hover:text-gray-300 dark:disabled:hover:bg-gray-900 dark:disabled:hover:text-gray-500"
               >
                 <TrashIcon className="h-[18px] w-[18px]" />
               </button>
@@ -267,8 +275,17 @@ export default function SearchBar() {
           onChange={(e) => handleInputChange(e.target.value)}
           type="text"
           placeholder={inCollectionOverview ? '搜索收藏夹名称...' : '搜索提示词、参数...'}
-          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 dark:border-white/[0.08] bg-white dark:bg-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition"
-        />
+          className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-gray-200 dark:border-white/[0.08] bg-white dark:bg-gray-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400 transition" />
+        {inputValue && (
+          <button
+            type="button"
+            onClick={handleClearSearch}
+            aria-label="清空搜索"
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:hover:bg-white/[0.08] dark:hover:text-gray-200"
+          >
+            <CloseIcon className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
     </div>
   )

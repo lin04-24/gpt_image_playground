@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { calculateImageSize, normalizeCodexCliImageSize, normalizeImageSize, parseRatio, type SizeTier } from '../lib/size'
 import { usePreventBackgroundScroll } from '../hooks/usePreventBackgroundScroll'
+import { useReduceMotion } from '../hooks/useReduceMotion'
 import ViewportTooltip from './ViewportTooltip'
 
 const TIERS: SizeTier[] = ['1K', '2K', '4K']
@@ -51,6 +52,8 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
 
   const modalRef = useRef<HTMLDivElement>(null)
   const mouseDownTargetRef = useRef<EventTarget | null>(null)
+  const customRatioInputRef = useRef<HTMLLabelElement>(null)
+  const reduceMotion = useReduceMotion()
 
   const handleMouseDown = (e: React.MouseEvent) => {
     mouseDownTargetRef.current = e.target
@@ -227,7 +230,7 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
             </button>
           </div>
 
-          <div className="h-[380px] max-h-[55vh] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-200 dark:scrollbar-thumb-white/10 pr-1 -mr-1 pb-2">
+          <div className="min-h-[220px] max-h-[55vh] overflow-y-auto custom-scrollbar pr-1 -mr-1 pb-2">
             {mode === 'auto' && (
               <div className="flex h-full animate-fade-in items-center justify-center pt-8 pb-4 text-center">
                 <div>
@@ -325,14 +328,25 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
                         </button>
                       )
                     })}
-                    <button className={`${buttonClass(ratio === 'custom')} col-span-4`} onClick={() => setRatio('custom')}>
+                    <button
+                      className={`${buttonClass(ratio === 'custom')} col-span-4`}
+                      onClick={() => {
+                        setRatio('custom')
+                        requestAnimationFrame(() => {
+                          customRatioInputRef.current?.scrollIntoView({
+                            block: 'nearest',
+                            behavior: reduceMotion ? 'auto' : 'smooth',
+                          })
+                        })
+                      }}
+                    >
                       自定义比例
                     </button>
                   </div>
                 </section>
 
                 {ratio === 'custom' && (
-                  <label className="block animate-fade-in">
+                  <label ref={customRatioInputRef} className="block animate-fade-in">
                     <span className="mb-2 block text-xs font-medium text-gray-400 dark:text-gray-500">输入自定义比例</span>
                     <input
                       value={customRatio}
@@ -396,7 +410,7 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
           <div className="rounded-2xl bg-gray-50 px-4 py-3 dark:bg-white/[0.03]">
             <div className="text-xs text-gray-400 dark:text-gray-500">将使用</div>
             <div className="mt-1 flex items-center gap-2">
-              <span className="font-mono text-lg font-semibold text-gray-800 dark:text-gray-100">
+              <span className="font-mono text-lg font-semibold tabular-nums text-gray-800 dark:text-gray-100">
                 {previewSize || '尺寸无效'}
               </span>
               {isClamped && (
@@ -424,14 +438,14 @@ export default function SizePickerModal({ currentSize, onSelect, onClose, allowA
         <div className="mt-5 flex gap-2">
           <button
             onClick={onClose}
-            className="flex-1 rounded-xl bg-gray-100 px-4 py-2.5 text-sm text-gray-600 transition hover:bg-gray-200 dark:bg-white/[0.06] dark:text-gray-300 dark:hover:bg-white/[0.1]"
+            className="flex-1 rounded-xl bg-gray-100 px-4 py-2.5 text-sm text-gray-600 transition hover:bg-gray-200 active:scale-[0.98] dark:bg-white/[0.06] dark:text-gray-300 dark:hover:bg-white/[0.1]"
           >
             取消
           </button>
           <button
             onClick={applySize}
             disabled={!previewSize}
-            className="flex-1 rounded-xl bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex-1 rounded-xl bg-blue-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-600 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100"
           >
             确定
           </button>

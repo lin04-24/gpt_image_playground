@@ -202,7 +202,7 @@ export default function Lightbox() {
     return () => window.removeEventListener('keydown', onKey)
   }, [lightboxImageId, showNav, goPrev, goNext])
 
-  if (!lightboxImageId || !src) return null
+  if (!lightboxImageId) return null
 
   return (
     <>
@@ -310,7 +310,7 @@ function LightboxInner({ src, imageId, maskPreviewSrc, onClose, showNav, current
     txRef.current = 0
     tyRef.current = 0
     rerender()
-  }, [src, rerender])
+  }, [imageId, rerender])
 
   useEffect(() => {
     const suppressClick = () => {
@@ -681,13 +681,13 @@ function LightboxInner({ src, imageId, maskPreviewSrc, onClose, showNav, current
   const zoomPercent = Math.round(s * 100)
 
   const navBtnClass =
-    'absolute top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/80 text-gray-800 hover:bg-white dark:bg-black/40 dark:text-white dark:hover:bg-black/60 transition-all z-10 backdrop-blur-sm shadow-md border border-gray-200/50 dark:border-transparent'
+    'absolute top-1/2 -translate-y-1/2 p-2 rounded-full bg-white/80 text-gray-800 hover:bg-white active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 dark:bg-black/40 dark:text-white dark:hover:bg-black/60 transition-all z-10 backdrop-blur-sm shadow-md border border-gray-200/50 dark:border-transparent'
 
   return (
     <div
       ref={containerRef}
       data-lightbox-root
-      className="fixed inset-0 z-[60] flex items-center justify-center select-none"
+      className="fixed inset-0 z-[90] flex items-center justify-center select-none"
       style={{ cursor: isZoomed ? (isDragging ? 'grabbing' : 'grab') : 'pointer' }}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
@@ -702,19 +702,31 @@ function LightboxInner({ src, imageId, maskPreviewSrc, onClose, showNav, current
             willChange: 'transform',
           }}
         >
-          <img
-            src={src}
-            data-image-id={imageId}
-            className="saveable-image max-w-[90vw] max-h-[70vh] sm:max-w-[85vw] sm:max-h-[75vh] object-contain rounded-lg shadow-2xl"
-            onDragStart={(e) => e.preventDefault()}
-            alt=""
-          />
-          {maskPreviewSrc && (
-            <img
-              src={maskPreviewSrc}
-              className="absolute inset-0 w-full h-full object-contain rounded-lg pointer-events-none"
-              alt=""
-            />
+          {src ? (
+            <>
+              <img
+                key={imageId}
+                src={src}
+                data-image-id={imageId}
+                className="saveable-image max-w-[90vw] max-h-[70vh] sm:max-w-[85vw] sm:max-h-[75vh] object-contain rounded-lg shadow-2xl animate-fade-in"
+                onDragStart={(e) => e.preventDefault()}
+                alt=""
+              />
+              {maskPreviewSrc && (
+                <img
+                  src={maskPreviewSrc}
+                  className="absolute inset-0 w-full h-full object-contain rounded-lg pointer-events-none"
+                  alt=""
+                />
+              )}
+            </>
+          ) : (
+            <div className="flex h-32 w-32 items-center justify-center">
+              <svg className="h-9 w-9 animate-spin text-white/80" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+            </div>
           )}
         </div>
       </div>
@@ -725,6 +737,7 @@ function LightboxInner({ src, imageId, maskPreviewSrc, onClose, showNav, current
           <button
             className={`${navBtnClass} left-3 sm:left-5`}
             onClick={(e) => { e.stopPropagation(); goPrev() }}
+            aria-label="上一张"
           >
             <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -733,6 +746,7 @@ function LightboxInner({ src, imageId, maskPreviewSrc, onClose, showNav, current
           <button
             className={`${navBtnClass} right-3 sm:right-5`}
             onClick={(e) => { e.stopPropagation(); goNext() }}
+            aria-label="下一张"
           >
             <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -777,14 +791,14 @@ function LightboxInner({ src, imageId, maskPreviewSrc, onClose, showNav, current
       {/* 指示器 */}
       {showZoomBadge && isZoomed && zoomPercent !== 100 && (
         <div className="absolute bottom-6 left-1/2 -translate-x-1/2 pointer-events-none">
-          <span className="px-3 py-1.5 bg-white/90 dark:bg-black/50 text-gray-800 dark:text-white/80 text-xs rounded-full backdrop-blur-sm transition-opacity duration-500 border border-gray-200/80 dark:border-transparent">
+          <span className="px-3 py-1.5 bg-white/90 dark:bg-black/50 text-gray-800 dark:text-white/80 text-xs tabular-nums rounded-full backdrop-blur-sm transition-opacity duration-500 border border-gray-200/80 dark:border-transparent">
             {zoomPercent}%
           </span>
         </div>
       )}
       {showNav && !isZoomed && (
         <div className="absolute top-6 left-1/2 -translate-x-1/2 pointer-events-none z-10">
-          <span className="px-3 py-1 bg-white/90 dark:bg-black/60 text-gray-800 dark:text-white/90 text-sm font-medium rounded-full backdrop-blur-md shadow-lg border border-gray-200/80 dark:border-white/15">
+          <span className="px-3 py-1 bg-white/90 dark:bg-black/60 text-gray-800 dark:text-white/90 text-sm font-medium tabular-nums rounded-full backdrop-blur-md shadow-lg border border-gray-200/80 dark:border-white/15">
             {currentIndex + 1} / {total}
           </span>
         </div>

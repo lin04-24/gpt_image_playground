@@ -193,10 +193,10 @@ export default function ImageContextMenu() {
   // 保证菜单在视口内
   let left = menuInfo.x
   let top = menuInfo.y
-  const MENU_WIDTH = 120
+  const MENU_WIDTH = 124
   const showDownloadAll = menuInfo.outputImageIds.length > 1
   const menuItemCount = (menuInfo.canCopyImage ? 1 : 0) + 1 + (showDownloadAll ? 1 : 0) + 1
-  const MENU_HEIGHT = menuItemCount * 32 + 32
+  const MENU_HEIGHT = menuItemCount * 36 + 12
 
   if (left + MENU_WIDTH > window.innerWidth) {
     left -= MENU_WIDTH
@@ -208,7 +208,7 @@ export default function ImageContextMenu() {
   return (
     <div
       ref={menuRef}
-      className="fixed z-[9999] bg-white dark:bg-gray-800 rounded-lg shadow-xl border border-gray-100 dark:border-gray-700 py-1 w-[120px] overflow-hidden animate-fade-in"
+      className="fixed z-[9999] bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.12)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.4)] border border-gray-200/60 dark:border-white/[0.08] ring-1 ring-black/5 dark:ring-white/10 py-1 w-[124px] overflow-hidden animate-context-menu-in"
       style={{ left, top }}
       onContextMenu={(e) => e.preventDefault()}
     >

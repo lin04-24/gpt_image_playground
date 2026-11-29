@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { CloseIcon } from '../icons'
 
 interface GenerationSheetDrawerProps {
   open: boolean
@@ -39,10 +40,18 @@ export default function GenerationSheetDrawer({ open, onClose, children }: Gener
           open ? 'translate-y-0' : 'translate-y-full'
         }`}
       >
-        <div className="flex shrink-0 items-center justify-center pt-3 pb-1">
+        <div className="relative flex shrink-0 items-center justify-center px-4 pt-3 pb-2">
           <div className="h-1 w-10 rounded-full bg-gray-300 dark:bg-white/[0.14]" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="关闭生图参数"
+            className="absolute right-3 top-2 rounded-full p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 active:scale-95 dark:hover:bg-white/[0.06] dark:hover:text-gray-200"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-5">
           {children}
         </div>
       </div>

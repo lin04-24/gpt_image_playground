@@ -65,15 +65,37 @@ export default function Header() {
         <div className="safe-area-x safe-header-inner max-w-7xl mx-auto flex items-center justify-between relative">
           <div className="flex-1 min-w-0 pr-2 flex items-center gap-2">
             <h1 className="inline-flex min-w-0 items-start relative mr-2">
-              {showFavoriteCollectionTitle ? <span className="min-w-0 truncate text-[17px] font-bold tracking-tight text-gray-800 dark:text-gray-100" title={favoriteCollectionTitle}>{favoriteCollectionTitle}</span> : <a href="https://github.com/CookSleep/gpt_image_playground" target="_blank" rel="noopener noreferrer" className="metallic-shimmer-text text-[17px] sm:text-lg font-bold tracking-tight text-gray-800 dark:text-gray-100">GPT Image Playground</a>}
-              {hasUpdate && latestRelease && <a href={latestRelease.url} target="_blank" rel="noopener noreferrer" onClick={dismiss} className="absolute -right-1 -top-1 translate-x-full -translate-y-1/4 px-1 py-0.5 rounded-[4px] border border-red-500/30 text-[9px] font-black bg-red-500 text-white hover:bg-red-600 transition-all animate-fade-in leading-none shadow-sm">NEW</a>}
+              {showFavoriteCollectionTitle && (
+                <span className="min-w-0 truncate text-[17px] font-bold tracking-tight text-gray-800 dark:text-gray-100 sm:hidden" title={favoriteCollectionTitle}>
+                  {favoriteCollectionTitle}
+                </span>
+              )}
+              <a
+                href="https://github.com/CookSleep/gpt_image_playground"
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`metallic-shimmer-text text-[17px] sm:text-lg font-bold tracking-tight text-gray-800 dark:text-gray-100 ${showFavoriteCollectionTitle ? 'hidden sm:inline-block' : ''}`}
+              >
+                GPT Image Playground
+              </a>
+              {hasUpdate && latestRelease && (
+                <a
+                  href={latestRelease.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={dismiss}
+                  className={`absolute -right-1 -top-1 translate-x-full -translate-y-1/4 px-1 py-0.5 rounded-[4px] border border-red-500/30 text-[9px] font-black bg-red-500 text-white hover:bg-red-600 transition-all animate-fade-in leading-none shadow-sm ${showFavoriteCollectionTitle ? 'hidden sm:inline-flex' : ''}`}
+                >
+                  NEW
+                </a>
+              )}
             </h1>
             {showFavoriteCollectionTitle && <div className="absolute left-1/2 top-1/2 hidden max-w-[30%] -translate-x-1/2 -translate-y-1/2 sm:flex"><div className="truncate rounded px-2 py-1 text-sm font-semibold text-gray-700 dark:text-gray-300" title={favoriteCollectionTitle}>{favoriteCollectionTitle}</div></div>}
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            {!isPwaInstalled && <div className="relative" {...installTooltip.handlers}><button onClick={() => { dismissAllTooltips(); handleInstallClick() }} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-900 transition-colors" aria-label="安装为应用"><InstallIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" /></button><ViewportTooltip visible={installTooltip.visible} className="whitespace-nowrap">安装为应用</ViewportTooltip></div>}
-            <div className="relative" {...helpTooltip.handlers}><button onClick={() => { dismissAllTooltips(); setShowHelp(true) }} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-900 transition-colors" aria-label="操作指南"><HelpCircleIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" /></button><ViewportTooltip visible={helpTooltip.visible} className="whitespace-nowrap">操作指南</ViewportTooltip></div>
-            <div className="relative" {...settingsTooltip.handlers}><button onClick={() => setShowSettings(true)} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-900 transition-colors" aria-label="设置"><SettingsIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" /></button><ViewportTooltip visible={settingsTooltip.visible} className="whitespace-nowrap">设置</ViewportTooltip></div>
+            {!isPwaInstalled && <div className="relative" {...installTooltip.handlers}><button onClick={() => { dismissAllTooltips(); handleInstallClick() }} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-900 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 transition" aria-label="安装为应用"><InstallIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" /></button><ViewportTooltip visible={installTooltip.visible} className="whitespace-nowrap">安装为应用</ViewportTooltip></div>}
+            <div className="relative" {...helpTooltip.handlers}><button onClick={() => { dismissAllTooltips(); setShowHelp(true) }} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-900 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 transition" aria-label="操作指南"><HelpCircleIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" /></button><ViewportTooltip visible={helpTooltip.visible} className="whitespace-nowrap">操作指南</ViewportTooltip></div>
+            <div className="relative" {...settingsTooltip.handlers}><button onClick={() => setShowSettings(true)} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-900 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 transition" aria-label="设置"><SettingsIcon className="w-5 h-5 text-gray-600 dark:text-gray-400" /></button><ViewportTooltip visible={settingsTooltip.visible} className="whitespace-nowrap">设置</ViewportTooltip></div>
           </div>
         </div>
       </header>

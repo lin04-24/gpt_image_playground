@@ -103,7 +103,7 @@ export default function InputParamsPanel({
         <button
           type="button"
           onClick={() => { dismissAllTooltips(); onOpenSizePicker() }}
-          className="px-3 py-1.5 rounded-xl border border-gray-200/60 dark:border-white/[0.08] bg-white/50 dark:bg-white/[0.03] hover:bg-white dark:hover:bg-white/[0.06] focus:outline-none text-xs text-left transition-all duration-200 shadow-sm font-mono"
+          className="px-3 py-1.5 rounded-xl border border-gray-200/60 dark:border-white/[0.08] bg-white/50 dark:bg-white/[0.03] hover:bg-white dark:hover:bg-white/[0.06] focus:outline-none focus-visible:border-blue-400 focus-visible:ring-2 focus-visible:ring-blue-500/20 text-xs text-left transition-all duration-200 shadow-sm font-mono tabular-nums"
         >
           {displaySize}
         </button>
@@ -210,7 +210,7 @@ export default function InputParamsPanel({
             min={0}
             max={100}
             placeholder="0-100"
-            className={`px-3 py-1.5 rounded-xl border border-gray-200/60 dark:border-white/[0.08] focus:outline-none text-xs transition-all duration-200 shadow-sm ${
+            className={`px-3 py-1.5 rounded-xl border border-gray-200/60 dark:border-white/[0.08] focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 text-xs tabular-nums transition-all duration-200 shadow-sm ${
               compressionDisabled
                 ? 'bg-gray-100/50 dark:bg-white/[0.05] opacity-50 cursor-not-allowed'
                 : 'bg-white/50 dark:bg-white/[0.03]'
@@ -235,7 +235,7 @@ export default function InputParamsPanel({
           }}
           min={1}
           type="number"
-          className="px-3 py-1.5 rounded-xl border border-gray-200/60 dark:border-white/[0.08] focus:outline-none text-xs transition-all duration-200 shadow-sm bg-white/50 dark:bg-white/[0.03]"
+          className="px-3 py-1.5 rounded-xl border border-gray-200/60 dark:border-white/[0.08] focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 text-xs tabular-nums transition-all duration-200 shadow-sm bg-white/50 dark:bg-white/[0.03]"
         />
       </label>
       <label
@@ -272,9 +272,8 @@ export default function InputParamsPanel({
           }}
           min={1}
           max={outputImageLimit}
-          className={`px-3 py-1.5 rounded-xl border border-gray-200/60 dark:border-white/[0.08] focus:outline-none text-xs transition-all duration-200 shadow-sm ${
-            'bg-white/50 dark:bg-white/[0.03]'
-          }`}
+          inputMode="numeric"
+          className="px-3 py-1.5 rounded-xl border border-gray-200/60 dark:border-white/[0.08] focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-500/20 text-xs tabular-nums transition-all duration-200 shadow-sm bg-white/50 dark:bg-white/[0.03]"
         />
         <ButtonTooltip visible={nLimitHint.visible} text={nLimitHintText} />
         <ButtonTooltip visible={streamConcurrentByN && streamConcurrentHint.visible && !nLimitHint.visible} text="数量大于 1 时会将多图生成拆分为并发单图" />
