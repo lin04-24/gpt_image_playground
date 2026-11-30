@@ -1,5 +1,15 @@
 # GPT Image Playground
 
+## V4.2.3 功能情况
+
+V4.2.3 增强 OpenAI 兼容接口对 Doubao Seedream 图像模型的适配，版本标签为 `V4.2.3`。
+
+- Seedream 模型的图片生成、图片编辑和 Responses 请求不再发送模型不支持的 `moderation` 参数，修复因该参数导致的 HTTP 400 错误。
+- 其他模型的 `moderation` 参数行为保持不变。
+- 新增回归测试，覆盖生成、编辑、Responses 请求和普通 OpenAI 图像模型参数兼容性。
+
+验证：`npm run build` 通过；`npm test` 通过（36 个测试文件，276 项测试）。
+
 ## V4.2.2 功能情况
 
 V4.2.2 聚焦界面体验优化与交互修复，版本标签为 `V4.2.2`。

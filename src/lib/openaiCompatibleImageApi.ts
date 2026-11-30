@@ -94,6 +94,10 @@ function isRecordValue(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 }
 
+function isDoubaoSeedreamImageModel(model: string): boolean {
+  return model.trim().toLowerCase().startsWith('doubao-seedream-')
+}
+
 function getStringValue(source: Record<string, unknown>, key: string): string | undefined {
   const value = source[key]
   return typeof value === 'string' && value.trim() ? value : undefined
@@ -133,7 +137,7 @@ function createResponsesImageTool(
     type: 'image_generation',
     action: isEdit ? 'edit' : 'generate',
     output_format: params.output_format,
-    moderation: params.moderation,
+    ...(!isDoubaoSeedreamImageModel(profile.model) ? { moderation: params.moderation } : {}),
   }
 
   if (isGrokImagineImageModel(profile.model)) {
@@ -607,7 +611,9 @@ async function callImagesApiSingle(opts: CallApiOptions, profile: ApiProfile): P
         formData.append('size', params.size)
       }
       formData.append('output_format', params.output_format)
-      formData.append('moderation', params.moderation)
+      if (!isDoubaoSeedreamImageModel(profile.model)) {
+        formData.append('moderation', params.moderation)
+      }
 
       if (!profile.codexCli) {
         formData.append('quality', params.quality)
@@ -660,7 +666,7 @@ async function callImagesApiSingle(opts: CallApiOptions, profile: ApiProfile): P
         model: profile.model,
         prompt,
         output_format: params.output_format,
-        moderation: params.moderation,
+        ...(!isDoubaoSeedreamImageModel(profile.model) ? { moderation: params.moderation } : {}),
       }
 
       if (isGrokImagineImageModel(profile.model)) {

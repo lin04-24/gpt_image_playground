@@ -1,3 +1,21 @@
+# V4.2.3（2026-11-30）
+
+### 功能
+- 修复 OpenAI 兼容接口调用 Doubao Seedream 模型时因发送不受支持的 `moderation` 参数而返回 HTTP 400 的问题。
+
+### 实现说明
+- Seedream 模型的 Images API 生成请求和 multipart 编辑请求不再发送 `moderation`。
+- Responses API 的 `image_generation` 工具参数同样省略 `moderation`；其他模型继续使用原参数。
+- 新增回归测试覆盖上述三类 Seedream 请求，并确认普通 OpenAI 图像模型仍发送 `moderation`。
+
+### 升级说明
+- 未修改数据库结构、持久化字段或公开 API；无需迁移操作。
+
+### 验证
+- `npm run build` 通过。
+- `npm test` 通过（36 个测试文件，276 项测试）。
+- 使用兼容接口实测 Seedream 图片生成成功。
+
 # V4.2.1（2026-11-29）
 
 ### 功能

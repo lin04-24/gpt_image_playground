@@ -118,6 +118,83 @@ describe('callOpenAICompatibleImageApi 并发路径', () => {
   })
 })
 
+describe('Doubao Seedream 参数兼容', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('生成请求不发送模型不支持的 moderation 参数', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: [{ b64_json: 'aW1hZ2U=' }] }), { status: 200 }),
+    )
+
+    await callOpenAICompatibleImageApi({
+      settings: DEFAULT_SETTINGS,
+      prompt: '一只猫',
+      params: { ...DEFAULT_PARAMS },
+      inputImageDataUrls: [],
+    }, { ...imagesProfile, model: 'doubao-seedream-5.5-nsfw' })
+
+    const [, init] = fetchMock.mock.calls[0]
+    const body = JSON.parse(String((init as RequestInit).body))
+    expect(body.moderation).toBeUndefined()
+  })
+
+  it('普通 OpenAI 图像模型仍发送 moderation 参数', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: [{ b64_json: 'aW1hZ2U=' }] }), { status: 200 }),
+    )
+
+    await callOpenAICompatibleImageApi({
+      settings: DEFAULT_SETTINGS,
+      prompt: '一只猫',
+      params: { ...DEFAULT_PARAMS },
+      inputImageDataUrls: [],
+    }, imagesProfile)
+
+    const [, init] = fetchMock.mock.calls[0]
+    const body = JSON.parse(String((init as RequestInit).body))
+    expect(body.moderation).toBe('auto')
+  })
+
+  it('Responses API 工具参数不发送模型不支持的 moderation 参数', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({
+        output: [{ type: 'image_generation_call', result: 'aW1hZ2U=' }],
+      }), { status: 200 }),
+    )
+
+    await callOpenAICompatibleImageApi({
+      settings: DEFAULT_SETTINGS,
+      prompt: '一只猫',
+      params: { ...DEFAULT_PARAMS },
+      inputImageDataUrls: [],
+    }, { ...imagesProfile, model: 'doubao-seedream-5.5-nsfw', apiMode: 'responses' })
+
+    const [, init] = fetchMock.mock.calls[0]
+    const body = JSON.parse(String((init as RequestInit).body))
+    expect(body.tools[0].moderation).toBeUndefined()
+  })
+
+  it('编辑请求不发送模型不支持的 moderation 参数', async () => {
+    vi.mocked(dataUrlToBlob).mockResolvedValue(new Blob(['input'], { type: 'image/png' }))
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: [{ b64_json: 'aW1hZ2U=' }] }), { status: 200 }),
+    )
+
+    await callOpenAICompatibleImageApi({
+      settings: DEFAULT_SETTINGS,
+      prompt: '编辑图片',
+      params: { ...DEFAULT_PARAMS },
+      inputImageDataUrls: ['data:image/png;base64,aW1hZ2U='],
+    }, { ...imagesProfile, model: 'doubao-seedream-5.5-nsfw' })
+
+    const [, init] = fetchMock.mock.calls[0]
+    expect((init as RequestInit).body).toBeInstanceOf(FormData)
+    expect(((init as RequestInit).body as FormData).has('moderation')).toBe(false)
+  })
+})
+
 describe('callOpenAICompatibleImageApi 输入图 Blob 复用', () => {
   const customMultipartProvider: CustomProviderDefinition = {
     id: 'custom-test',
