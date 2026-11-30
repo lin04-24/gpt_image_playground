@@ -1,3 +1,25 @@
+# V4.3.2（2026-11-30）
+
+### 功能
+- 为工作区登录界面新增可选的 Cloudflare Turnstile 人机验证，支持通过 `.env` 配置开启或关闭：
+  - 新增可选环境变量 `TURNSTILE_SITE_KEY`、`TURNSTILE_SECRET` 与 `TURNSTILE_HOSTNAMES`；留空时完全不启用人机验证，也不向前端加载第三方验证脚本。
+  - 同时配置 Site key 与 Secret key 后，登录页自动展示 Turnstile 验证组件，并在后端 `POST /api/auth/login` 执行服务端 `siteverify` 校验。
+
+### 实现说明
+- 服务端通过 `GET /api/auth/session` 动态下发 `turnstileSiteKey`，兼容 Docker 镜像构建与运行时 `.env` 配置热切换；`server/api/main.mjs` 启动时亦支持加载工作目录 `.env`。
+- `POST /api/auth/login` 先于口令校验执行 Turnstile 验证，核验 `success`、`action === 'login'` 及前端域名（优先 `TURNSTILE_HOSTNAMES`，其次 `APP_ORIGIN` 或请求来源域名，并兼容 Cloudflare 官方测试 Secret）；仅配置单侧密钥时返回 `503` 防止静默降级绕过。
+- 前端新增 `TurnstileWidget` 组件按需加载 `api.js?render=explicit`，在登录失败或验证过期后自动调用 `turnstile.reset` 清空并重新签发一次性令牌，脚本加载异常时提供重试入口。
+- 新增前端登录组件与服务端认证接口回归测试。
+
+### 升级说明
+- 未修改数据库结构，无需迁移操作；不配置 `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET` 时现有部署行为完全不变。
+- 如需开启人机验证，请在 `deploy/cloud/.env` 中填入 `TURNSTILE_SITE_KEY` 与 `TURNSTILE_SECRET` 后重建或重启 `gip-api` 服务。
+- 发布标签使用 `v4.3.2`；Release 名称为 `V4.3.2`。
+
+验证：`npm run build` 通过；`npm test` 通过（39 个测试文件，308 项测试）。
+
+---
+
 # V4.3.1（2026-11-30）
 
 ### 功能

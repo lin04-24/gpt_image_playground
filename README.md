@@ -1,5 +1,16 @@
 # GPT Image Playground
 
+## V4.3.2 功能情况
+
+V4.3.2 为工作区登录界面新增可选的 Cloudflare Turnstile 人机验证，版本标签为 `v4.3.2`（Release 名称 `V4.3.2`）。
+
+- 在 `deploy/cloud/.env.example` 与 `deploy/cloud/docker-compose.yml` 中新增可选环境变量 `TURNSTILE_SITE_KEY`、`TURNSTILE_SECRET` 和 `TURNSTILE_HOSTNAMES`；全部留空时默认不启用人机验证，保留原有登录流程。
+- 启用后，登录页按需动态加载 Turnstile 显式组件，未完成验证前禁止提交，并在登录失败或令牌过期后自动重置组件以签发新的一次性令牌。
+- 后端 `POST /api/auth/login` 在口令校验前先请求 Cloudflare `siteverify` 接口校验令牌、`action` 与域名白名单（半配置时返回 503 防止静默绕过）。
+- 新增后端接口与前端登录交互测试，覆盖未配置免验证、半配置拦截、令牌校验、域名回退及失败重置等场景。
+
+验证：`npm run build` 通过；`npm test` 通过（39 个测试文件，308 项测试）。
+
 ## V4.3.1 功能情况
 
 V4.3.1 优化生图输入栏的滚动交互，并新增首页隐私模式，版本标签为 `v4.3.1`（Release 名称 `V4.3.1`）。

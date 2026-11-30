@@ -13,6 +13,7 @@ export interface BackendTaskPage {
 export interface BackendSession {
   authenticated: boolean
   csrfToken?: string
+  turnstileSiteKey?: string
 }
 
 const CSRF_STORAGE_KEY = 'gpt-image-playground.backend-csrf'
@@ -60,8 +61,11 @@ export async function getBackendSession(): Promise<BackendSession> {
   return result
 }
 
-export async function loginBackend(password: string) {
-  const response = await request('/api/auth/login', { method: 'POST', body: JSON.stringify({ password }) })
+export async function loginBackend(password: string, turnstileToken?: string) {
+  const payload = turnstileToken
+    ? { password, 'cf-turnstile-response': turnstileToken }
+    : { password }
+  const response = await request('/api/auth/login', { method: 'POST', body: JSON.stringify(payload) })
   const result = await response.json() as BackendSession
   if (result.csrfToken && typeof window !== 'undefined') window.sessionStorage.setItem(CSRF_STORAGE_KEY, result.csrfToken)
   return result

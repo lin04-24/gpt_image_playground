@@ -7,6 +7,12 @@ import { createOutboxDispatcher } from '../worker/outbox.mjs'
 import { getConfigEncryptionKey } from '../security/configCrypto.mjs'
 import { publishEvent } from '../events/publish.mjs'
 
+try {
+  process.loadEnvFile?.()
+} catch (error) {
+  if (error?.code !== 'ENOENT') throw error
+}
+
 getConfigEncryptionKey()
 const database = createDatabase()
 await migrateDatabase(database)

@@ -78,7 +78,7 @@ describe('backend profile synchronization', () => {
 describe('backend authentication endpoints', () => {
   it('uses only the formal /api/auth paths', async () => {
     const calls: string[] = []
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const path = String(input)
       calls.push(`${init?.method || 'GET'} ${path}`)
       return new Response(JSON.stringify({ authenticated: true }), { status: 200 })
@@ -86,10 +86,17 @@ describe('backend authentication endpoints', () => {
 
     await getBackendSession()
     await loginBackend('token')
+    await loginBackend('token', 'turnstile-tok')
 
     expect(calls).toEqual([
       'GET /api/auth/session',
       'POST /api/auth/login',
+      'POST /api/auth/login',
     ])
+    expect(JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body))).toEqual({ password: 'token' })
+    expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({
+      password: 'token',
+      'cf-turnstile-response': 'turnstile-tok',
+    })
   })
 })

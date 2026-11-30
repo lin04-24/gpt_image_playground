@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.mjs'
 
 let app
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   await app?.close()
   app = undefined
 })
@@ -279,5 +280,232 @@ describe('PUT /api/tasks/:id/favorites 收藏关系写入', () => {
     expect(taskGone.statusCode).toBe(404)
     expect(taskGone.json().error.code).toBe('TASK_NOT_FOUND')
     expect(database.currentRevision()).toBe(0)
+  })
+})
+
+function createAuthRedis() {
+  const attempts = new Map()
+  const sessions = new Map()
+  return {
+    get: async (key) => attempts.get(key) ?? null,
+    incr: async (key) => {
+      const next = Number(attempts.get(key) || 0) + 1
+      attempts.set(key, String(next))
+      return next
+    },
+    expire: async () => 1,
+    del: async (key) => {
+      attempts.delete(key)
+      sessions.delete(key)
+      return 1
+    },
+    hSet: async (key, value) => {
+      sessions.set(key, value)
+      return 1
+    },
+    hGetAll: async (key) => sessions.get(key) ?? {},
+  }
+}
+
+describe('Cloudflare Turnstile 可选登录人机验证', () => {
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    await app?.close()
+    app = undefined
+  })
+
+  it('未配置 Turnstile 时保持原有免人机验证登录流程', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+    app = await buildApp({ database: {}, redis: createAuthRedis(), loginToken: 'test-token' })
+
+    const sessionRes = await app.inject({ method: 'GET', url: '/api/auth/session' })
+    expect(sessionRes.statusCode).toBe(200)
+    expect(sessionRes.json()).toEqual({ authenticated: false })
+
+    const loginRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { password: 'test-token' },
+    })
+    expect(loginRes.statusCode).toBe(200)
+    expect(loginRes.json().authenticated).toBe(true)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('仅配置了 Site key 或 Secret key 之一时按配置不完整拒绝登录', async () => {
+    app = await buildApp({
+      database: {},
+      redis: createAuthRedis(),
+      loginToken: 'test-token',
+      turnstileSiteKey: '0x4AAAAAAATESTSITEKEY',
+      turnstileSecret: '',
+    })
+
+    const sessionRes = await app.inject({ method: 'GET', url: '/api/auth/session' })
+    expect(sessionRes.statusCode).toBe(200)
+    expect(sessionRes.json()).toEqual({ authenticated: false, turnstileSiteKey: '0x4AAAAAAATESTSITEKEY' })
+
+    const loginRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { password: 'test-token', 'cf-turnstile-response': 'tok' },
+    })
+    expect(loginRes.statusCode).toBe(503)
+    expect(loginRes.json().error.code).toBe('TURNSTILE_MISCONFIGURED')
+  })
+
+  it('启用 Turnstile 后缺少令牌会被 403 拦截且不触发口令校验', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+    app = await buildApp({
+      database: {},
+      redis: createAuthRedis(),
+      loginToken: 'test-token',
+      turnstileSiteKey: '0x4AAAAAAATESTSITEKEY',
+      turnstileSecret: '0x4AAAAAAATESTSECRET',
+      appOrigin: 'https://images.example.com',
+    })
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { password: 'test-token' },
+    })
+    expect(res.statusCode).toBe(403)
+    expect(res.json().error.code).toBe('TURNSTILE_REQUIRED')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('启用 Turnstile 时校验 siteverify 成功、action 与 hostname 均匹配后才允许登录', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, action: 'login', hostname: 'images.example.com' }), { status: 200 }),
+    )
+    app = await buildApp({
+      database: {},
+      redis: createAuthRedis(),
+      loginToken: 'test-token',
+      turnstileSiteKey: '0x4AAAAAAATESTSITEKEY',
+      turnstileSecret: '0x4AAAAAAATESTSECRET',
+      appOrigin: 'https://images.example.com',
+    })
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { 'cf-connecting-ip': '203.0.113.10' },
+      payload: { password: 'test-token', 'cf-turnstile-response': 'valid-turnstile-token' },
+    })
+    expect(res.statusCode).toBe(200)
+    expect(res.json().authenticated).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://challenges.cloudflare.com/turnstile/v0/siteverify')
+    expect(init.method).toBe('POST')
+    const sent = new URLSearchParams(String(init.body))
+    expect(sent.get('secret')).toBe('0x4AAAAAAATESTSECRET')
+    expect(sent.get('response')).toBe('valid-turnstile-token')
+    expect(sent.get('remoteip')).toBe('203.0.113.10')
+  })
+
+  it('未设置 TURNSTILE_HOSTNAMES 与 APP_ORIGIN 时自动从请求 Origin 回退校验域名', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, action: 'login', hostname: 'img.666162.xyz' }), { status: 200 }),
+    )
+    app = await buildApp({
+      database: {},
+      redis: createAuthRedis(),
+      loginToken: 'test-token',
+      turnstileSiteKey: '0x4AAAAAAATESTSITEKEY',
+      turnstileSecret: '0x4AAAAAAATESTSECRET',
+    })
+
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { origin: 'https://img.666162.xyz' },
+      payload: { password: 'test-token', 'cf-turnstile-response': 'valid-token' },
+    })
+    expect(ok.statusCode).toBe(200)
+
+    const wrongHost = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { origin: 'https://other.example.com' },
+      payload: { password: 'test-token', 'cf-turnstile-response': 'valid-token' },
+    })
+    expect(wrongHost.statusCode).toBe(403)
+    expect(wrongHost.json().error.code).toBe('TURNSTILE_FAILED')
+  })
+
+  it('siteverify 返回失败、action 不匹配、域名不匹配或上游异常时返回 403', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+    app = await buildApp({
+      database: {},
+      redis: createAuthRedis(),
+      loginToken: 'test-token',
+      turnstileSiteKey: '0x4AAAAAAATESTSITEKEY',
+      turnstileSecret: '0x4AAAAAAATESTSECRET',
+      turnstileHostnames: 'images.example.com',
+    })
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: false, 'error-codes': ['timeout-or-duplicate'] }), { status: 200 }),
+    )
+    const duplicateRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { password: 'test-token', 'cf-turnstile-response': 'spent-token' },
+    })
+    expect(duplicateRes.statusCode).toBe(403)
+    expect(duplicateRes.json().error.code).toBe('TURNSTILE_FAILED')
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: true, action: 'signup', hostname: 'images.example.com' }), { status: 200 }),
+    )
+    const wrongActionRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { password: 'test-token', 'cf-turnstile-response': 'tok' },
+    })
+    expect(wrongActionRes.statusCode).toBe(403)
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ success: true, action: 'login', hostname: 'evil.example.com' }), { status: 200 }),
+    )
+    const wrongDomainRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { password: 'test-token', 'cf-turnstile-response': 'tok' },
+    })
+    expect(wrongDomainRes.statusCode).toBe(403)
+
+    fetchMock.mockRejectedValueOnce(new Error('network down'))
+    const networkErrRes = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { password: 'test-token', 'cf-turnstile-response': 'tok' },
+    })
+    expect(networkErrRes.statusCode).toBe(403)
+  })
+
+  it('使用 Cloudflare 测试 Secret 时兼容其固定的 example.com 与缺省 action 响应', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ success: true, hostname: 'example.com', 'error-codes': [] }), { status: 200 }),
+    )
+    app = await buildApp({
+      database: {},
+      redis: createAuthRedis(),
+      loginToken: 'test-token',
+      turnstileSiteKey: '1x00000000000000000000AA',
+      turnstileSecret: '1x0000000000000000000000000000000AA',
+      appOrigin: 'http://localhost:3300',
+    })
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { password: 'test-token', 'cf-turnstile-response': 'XXXX.DUMMY.TOKEN.XXXX' },
+    })
+    expect(res.statusCode).toBe(200)
+    expect(res.json().authenticated).toBe(true)
   })
 })

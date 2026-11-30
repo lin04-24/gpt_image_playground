@@ -23,6 +23,7 @@ import SupportPromptModal from './components/SupportPromptModal'
 import { FavoriteCollectionPickerModal, FavoriteCollectionsView, ManageCollectionsModal } from './components/FavoriteCollections'
 import { useGlobalClickSuppression } from './lib/clickSuppression'
 import BackendSyncGate from './components/BackendSyncGate'
+import TurnstileWidget from './components/TurnstileWidget'
 import { getBackendSession, loginBackend } from './lib/backendApi'
 
 let customProviderConfigUrlImportStarted = false
@@ -32,6 +33,9 @@ export default function App() {
   const [sessionError, setSessionError] = useState('')
   const [isLoggingIn, setIsLoggingIn] = useState(false)
   const [password, setPassword] = useState('')
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState('')
+  const [turnstileToken, setTurnstileToken] = useState('')
+  const [turnstileResetNonce, setTurnstileResetNonce] = useState(0)
   const [retryToken, setRetryToken] = useState(0)
 
   useEffect(() => {
@@ -40,6 +44,8 @@ export default function App() {
     void getBackendSession()
       .then((status) => {
         if (!active) return
+        setTurnstileSiteKey(status.turnstileSiteKey || '')
+        setTurnstileToken('')
         setSessionStatus(status.authenticated ? 'authenticated' : 'login-required')
       })
       .catch(() => {
@@ -60,22 +66,43 @@ export default function App() {
     )
   }
   if (sessionStatus === 'login-required') {
+    const turnstileEnabled = Boolean(turnstileSiteKey)
     const submit = async (event: React.FormEvent) => {
       event.preventDefault()
-      if (!password || isLoggingIn) return
+      if (!password || isLoggingIn || (turnstileEnabled && !turnstileToken)) return
       setIsLoggingIn(true)
       setSessionError('')
+      let loggedIn = false
       try {
-        await loginBackend(password)
+        await loginBackend(password, turnstileEnabled ? turnstileToken : undefined)
+        loggedIn = true
         setPassword('')
+        setTurnstileToken('')
         setSessionStatus('authenticated')
       } catch (error) {
         setSessionError(error instanceof Error ? error.message : '登录失败')
       } finally {
         setIsLoggingIn(false)
+        // Turnstile Token 为一次性凭证，未登录成功时必须重置组件以重新签发
+        if (!loggedIn && turnstileEnabled) {
+          setTurnstileToken('')
+          setTurnstileResetNonce((count) => count + 1)
+        }
       }
     }
-    return <BackendLoginPage password={password} onPasswordChange={setPassword} onSubmit={submit} error={sessionError} isLoggingIn={isLoggingIn} />
+    return (
+      <BackendLoginPage
+        password={password}
+        onPasswordChange={setPassword}
+        onSubmit={submit}
+        error={sessionError}
+        isLoggingIn={isLoggingIn}
+        turnstileSiteKey={turnstileSiteKey}
+        turnstileToken={turnstileToken}
+        turnstileResetNonce={turnstileResetNonce}
+        onTurnstileTokenChange={setTurnstileToken}
+      />
+    )
   }
 
   return <WorkspaceApp />
@@ -90,9 +117,28 @@ interface BackendLoginPageProps {
   isLoggingIn?: boolean
   isChecking?: boolean
   onRetry?: () => void
+  turnstileSiteKey?: string
+  turnstileToken?: string
+  turnstileResetNonce?: number
+  onTurnstileTokenChange?: (token: string) => void
 }
 
-function BackendLoginPage({ message, password = '', onPasswordChange, onSubmit, error = '', isLoggingIn = false, isChecking = false, onRetry }: BackendLoginPageProps) {
+export function BackendLoginPage({
+  message,
+  password = '',
+  onPasswordChange,
+  onSubmit,
+  error = '',
+  isLoggingIn = false,
+  isChecking = false,
+  onRetry,
+  turnstileSiteKey = '',
+  turnstileToken = '',
+  turnstileResetNonce = 0,
+  onTurnstileTokenChange,
+}: BackendLoginPageProps) {
+  const turnstileEnabled = Boolean(turnstileSiteKey)
+  const submitDisabled = !password || isLoggingIn || (turnstileEnabled && !turnstileToken)
   return (
     <main className="safe-area-top safe-area-bottom min-h-screen bg-gray-50 px-4 py-8 text-gray-900 dark:bg-gray-950 dark:text-gray-100 sm:flex sm:items-center sm:justify-center sm:px-6">
       <section className="mx-auto flex w-full max-w-md flex-col justify-center rounded-3xl border border-gray-200/80 bg-white/95 p-6 shadow-xl ring-1 ring-black/5 animate-modal-in dark:border-white/[0.08] dark:bg-gray-900/95 dark:ring-white/10 sm:p-8">
@@ -136,8 +182,15 @@ function BackendLoginPage({ message, password = '', onPasswordChange, onSubmit, 
               placeholder="输入令牌"
               className="h-12 w-full rounded-xl border border-gray-300 bg-white px-4 text-base text-gray-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-gray-700 dark:bg-gray-950 dark:text-gray-100"
             />
+            {turnstileEnabled && onTurnstileTokenChange && (
+              <TurnstileWidget
+                siteKey={turnstileSiteKey}
+                resetNonce={turnstileResetNonce}
+                onTokenChange={onTurnstileTokenChange}
+              />
+            )}
             {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-            <button type="submit" disabled={!password || isLoggingIn} className="h-12 w-full rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 active:scale-[0.99] active:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" disabled={submitDisabled} className="h-12 w-full rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-700 active:scale-[0.99] active:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
               {isLoggingIn ? '验证中...' : '进入工作区'}
             </button>
           </form>

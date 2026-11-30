@@ -10,6 +10,13 @@ import { createTask, deleteTask, getTask, incomingTaskNewer, listTasks, newerTas
 
 const SESSION_TTL = Number(process.env.SESSION_TTL_SECONDS || 2_592_000)
 const MAX_IMAGE_BYTES = 600 * 1024 * 1024
+const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+const TURNSTILE_LOGIN_ACTION = 'login'
+const TURNSTILE_DUMMY_SECRETS = new Set([
+  '1x0000000000000000000000000000000AA',
+  '2x0000000000000000000000000000000AA',
+  '3x0000000000000000000000000000000AA',
+])
 
 function sha256(value) {
   return createHash('sha256').update(value).digest('hex')
@@ -68,7 +75,55 @@ function validHttpUrl(value) {
   }
 }
 
-export async function buildApp({ database, redis, storage = createImageStorage(), loginToken = process.env.LOGIN_TOKEN || '', appOrigin = process.env.APP_ORIGIN || '', staticRoot = process.env.STATIC_DIR || '' }) {
+function normalizeHostname(value) {
+  const raw = String(value || '').trim().toLowerCase()
+  if (!raw || raw === 'null') return ''
+  try {
+    const url = raw.includes('://') ? new URL(raw) : new URL(`http://${raw}`)
+    return url.hostname.toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
+function parseHostnameList(value) {
+  return new Set(
+    String(value || '')
+      .split(',')
+      .map(normalizeHostname)
+      .filter(Boolean),
+  )
+}
+
+function extractClientIp(request) {
+  const cfIp = String(request.headers['cf-connecting-ip'] || '').trim()
+  if (cfIp) return cfIp
+  const xff = String(request.headers['x-forwarded-for'] || '').split(',')[0].trim()
+  if (xff) return xff
+  return String(request.ip || '').trim()
+}
+
+function isPrivateOrLoopbackIp(rawIp) {
+  const ip = String(rawIp || '').replace(/^::ffff:/i, '').toLowerCase()
+  if (!ip || ip === 'unknown' || ip === '::1' || ip === 'localhost') return true
+  if (ip.startsWith('fc') || ip.startsWith('fd') || ip.startsWith('fe80:')) return true
+  const parts = ip.split('.').map(Number)
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false
+  const [a, b] = parts
+  return a === 127 || a === 10 || a === 0 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31) || (a === 169 && b === 254)
+}
+
+export async function buildApp({
+  database,
+  redis,
+  storage = createImageStorage(),
+  loginToken = process.env.LOGIN_TOKEN || '',
+  appOrigin = process.env.APP_ORIGIN || '',
+  staticRoot = process.env.STATIC_DIR || '',
+  turnstileSiteKey = process.env.TURNSTILE_SITE_KEY || '',
+  turnstileSecret = process.env.TURNSTILE_SECRET || '',
+  turnstileHostnames = process.env.TURNSTILE_HOSTNAMES || '',
+}) {
   if (!database || !redis) throw new Error('database and redis are required')
   if (!loginToken) throw new Error('LOGIN_TOKEN is required')
   const fastify = (await import('fastify')).default({ logger: process.env.NODE_ENV !== 'test' })
@@ -86,6 +141,18 @@ export async function buildApp({ database, redis, storage = createImageStorage()
   const subscribers = new Set()
   const secureCookie = process.env.COOKIE_SECURE === 'true'
   const allowedOrigin = String(appOrigin || '').replace(/\/+$/, '')
+  const trimmedTurnstileSiteKey = String(turnstileSiteKey || '').trim()
+  const trimmedTurnstileSecret = String(turnstileSecret || '').trim()
+  const turnstileConfigured = Boolean(trimmedTurnstileSiteKey || trimmedTurnstileSecret)
+  const turnstileEnabled = Boolean(trimmedTurnstileSiteKey && trimmedTurnstileSecret)
+  const configuredTurnstileHostnames = parseHostnameList(turnstileHostnames)
+  if (!configuredTurnstileHostnames.size && allowedOrigin) {
+    const originHost = normalizeHostname(allowedOrigin)
+    if (originHost) configuredTurnstileHostnames.add(originHost)
+  }
+  if (turnstileConfigured && !turnstileEnabled) {
+    fastify.log.warn('Turnstile 配置不完整：需同时设置 TURNSTILE_SITE_KEY 与 TURNSTILE_SECRET')
+  }
   let eventSubscriber = null
 
   function broadcast(event) {
@@ -193,13 +260,70 @@ export async function buildApp({ database, redis, storage = createImageStorage()
     const current = await session(request)
     if (current?.unavailable) return reply.code(503).send(errorPayload('SESSION_UNAVAILABLE', '会话服务暂时不可用'))
     // 返回 csrfToken 供前端恢复：cookie 是持久 cookie，但前端 sessionStorage 关浏览器即清空
-    return current ? { authenticated: true, csrfToken: current.csrf } : { authenticated: false }
+    if (current) return { authenticated: true, csrfToken: current.csrf }
+    return trimmedTurnstileSiteKey
+      ? { authenticated: false, turnstileSiteKey: trimmedTurnstileSiteKey }
+      : { authenticated: false }
   })
   fastify.post('/api/auth/login', async (request, reply) => {
     const ip = String(request.ip || 'unknown')
     const attemptsKey = redisKeys.authAttempts(ip)
     const attempts = Number(await redis.get(attemptsKey) || 0)
     if (attempts >= 10) return reply.code(429).send(errorPayload('RATE_LIMITED', '登录尝试过于频繁'))
+    if (turnstileConfigured) {
+      if (!turnstileEnabled) {
+        return reply.code(503).send(errorPayload('TURNSTILE_MISCONFIGURED', '人机验证配置不完整，请同时配置 TURNSTILE_SITE_KEY 和 TURNSTILE_SECRET'))
+      }
+      const turnstileToken = request.body?.['cf-turnstile-response']
+      if (typeof turnstileToken !== 'string' || !turnstileToken) {
+        return reply.code(403).send(errorPayload('TURNSTILE_REQUIRED', '请先完成人机验证'))
+      }
+      if (turnstileToken.length > 2048) {
+        return reply.code(403).send(errorPayload('TURNSTILE_FAILED', '人机验证令牌无效，请重试'))
+      }
+      const isDummySecret = TURNSTILE_DUMMY_SECRETS.has(trimmedTurnstileSecret)
+      // 优先使用显式域名白名单；未配置时回退到请求 Origin 或 Host，避免只填 Key 时阻断登录
+      const fallbackHostname = normalizeHostname(request.headers.origin)
+        || normalizeHostname(String(request.headers['x-forwarded-host'] || '').split(',')[0])
+        || normalizeHostname(request.hostname)
+      const expectedHostnames = configuredTurnstileHostnames.size
+        ? configuredTurnstileHostnames
+        : new Set(fallbackHostname ? [fallbackHostname] : [])
+      if (!isDummySecret && !expectedHostnames.size) {
+        return reply.code(403).send(errorPayload('TURNSTILE_FAILED', '人机验证域名校验失败'))
+      }
+      const params = new URLSearchParams({
+        secret: trimmedTurnstileSecret,
+        response: turnstileToken,
+      })
+      const clientIp = extractClientIp(request)
+      if (clientIp && !isPrivateOrLoopbackIp(clientIp)) params.set('remoteip', clientIp)
+      let result
+      try {
+        const response = await fetch(TURNSTILE_VERIFY_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          signal: AbortSignal.timeout(10_000),
+          body: params,
+        })
+        if (!response.ok) throw new Error(`siteverify ${response.status}`)
+        result = await response.json()
+      } catch (error) {
+        request.log.warn({ err: error }, 'Turnstile siteverify request failed')
+        return reply.code(403).send(errorPayload('TURNSTILE_FAILED', '人机验证服务校验失败，请重试'))
+      }
+      const verifiedHostname = normalizeHostname(result?.hostname)
+      const valid = Boolean(result?.success) && (
+        isDummySecret || (result?.action === TURNSTILE_LOGIN_ACTION && expectedHostnames.has(verifiedHostname))
+      )
+      if (!valid) {
+        const errorCodes = Array.isArray(result?.['error-codes']) ? result['error-codes'] : []
+        const message = errorCodes.includes('timeout-or-duplicate')
+          ? '人机验证已失效，请重新验证'
+          : '人机验证未通过，请重试'
+        return reply.code(403).send(errorPayload('TURNSTILE_FAILED', message))
+      }
+    }
     const password = request.body?.password
     if (!constantTimeEqual(password, loginToken)) {
       await redis.incr(attemptsKey)
