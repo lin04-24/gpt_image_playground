@@ -1,3 +1,21 @@
+# V4.2.4（2026-11-30）
+
+### 功能
+- 补齐 Doubao Seedream 在后端 Worker 和自定义服务商请求中的参数兼容，修复生成任务仍因 `moderation` 不受支持而返回 HTTP 400 的问题。
+
+### 实现说明
+- Worker 的 Images API 生成、multipart 编辑和 Responses API 工具请求按模型能力省略 `moderation`。
+- 前端与 Worker 的自定义服务商 JSON、multipart 请求及 query 参数会过滤 `moderation`；其他模型行为不变。
+- 新增回归测试覆盖 Worker 的 Images/Responses/自定义路径，以及前端自定义 JSON/multipart 路径。
+
+### 升级说明
+- 未修改数据库结构、持久化字段或公开 API；无需迁移操作。
+- 发布标签使用 `v4.2.4` 以触发现有 Docker、Pages 和 Vercel 发布工作流；Release 名称为 `V4.2.4`。
+
+### 验证
+- 定向 Worker 与前端 API 测试通过。
+- `npm run build` 和 `npm test` 全量验证通过。
+
 # V4.2.3（2026-11-30）
 
 ### 功能

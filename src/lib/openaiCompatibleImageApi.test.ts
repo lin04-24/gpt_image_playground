@@ -293,4 +293,56 @@ describe('callOpenAICompatibleImageApi 输入图 Blob 复用', () => {
     expect(result.images).toHaveLength(1)
     expect(vi.mocked(dataUrlToBlob)).not.toHaveBeenCalled()
   })
+
+  it('Doubao Seedream 自定义 JSON 请求省略 moderation 字段', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: [{ b64_json: 'aW1hZ2U=' }] }), { status: 200 }),
+    )
+
+    await callOpenAICompatibleImageApi({
+      settings: DEFAULT_SETTINGS,
+      prompt: '一只猫',
+      params: { ...DEFAULT_PARAMS },
+      inputImageDataUrls: [],
+    }, { ...imagesProfile, provider: 'custom-seedream', model: 'doubao-seedream-5.5-nsfw', streamImages: false }, {
+      id: 'custom-seedream',
+      name: 'custom Seedream',
+      submit: {
+        path: '/generate',
+        contentType: 'json',
+        body: { model: '$profile.model', prompt: '$prompt', moderation: 'auto' },
+        result: { b64JsonPaths: ['data.0.b64_json'] },
+      },
+    })
+
+    const [, init] = fetchMock.mock.calls[0]
+    expect(JSON.parse(String((init as RequestInit).body)).moderation).toBeUndefined()
+  })
+
+  it('Doubao Seedream 自定义 multipart 请求省略 moderation 字段', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ data: [{ b64_json: 'aW1hZ2U=' }] }), { status: 200 }),
+    )
+
+    await callOpenAICompatibleImageApi({
+      settings: DEFAULT_SETTINGS,
+      prompt: '编辑图片',
+      params: { ...DEFAULT_PARAMS },
+      inputImageDataUrls: ['data:image/png;base64,aW1hZ2U='],
+    }, { ...imagesProfile, provider: 'custom-seedream', model: 'doubao-seedream-5.5-nsfw', streamImages: false }, {
+      id: 'custom-seedream',
+      name: 'custom Seedream',
+      submit: {
+        path: '/generate',
+        contentType: 'multipart',
+        body: { model: '$profile.model', prompt: '$prompt', moderation: 'auto' },
+        files: [{ field: 'image[]', source: 'inputImages', array: true }],
+        result: { b64JsonPaths: ['data.0.b64_json'] },
+      },
+    })
+
+    const [, init] = fetchMock.mock.calls[0]
+    expect((init as RequestInit).body).toBeInstanceOf(FormData)
+    expect(((init as RequestInit).body as FormData).has('moderation')).toBe(false)
+  })
 })

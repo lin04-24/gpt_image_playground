@@ -779,7 +779,7 @@ function createCustomProviderContext(opts: CallApiOptions, profile: ApiProfile) 
   return {
     profile,
     prompt: opts.prompt,
-    params: opts.params,
+    params: isDoubaoSeedreamImageModel(profile.model) ? { ...opts.params, moderation: undefined } : opts.params,
     inputImages: {
       dataUrls: opts.inputImageDataUrls.length ? opts.inputImageDataUrls : undefined,
       count: opts.inputImageDataUrls.length,
@@ -799,11 +799,12 @@ function renderQuery(query: Record<string, string> | undefined, context: Record<
   return entries.length ? Object.fromEntries(entries) : undefined
 }
 
-async function createCustomMultipartBody(mapping: CustomProviderSubmitMapping, opts: CallApiOptions, context: Record<string, unknown>): Promise<FormData> {
+async function createCustomMultipartBody(mapping: CustomProviderSubmitMapping, opts: CallApiOptions, context: Record<string, unknown>, model: string): Promise<FormData> {
   const formData = new FormData()
   const body = resolveTemplateValue(mapping.body ?? {}, context)
   if (body && typeof body === 'object' && !Array.isArray(body)) {
     for (const [key, value] of Object.entries(body as Record<string, unknown>)) {
+      if (isDoubaoSeedreamImageModel(model) && key === 'moderation') continue
       if (value === undefined || value === null) continue
       if (Array.isArray(value)) {
         for (const item of value) formData.append(key, String(item))
@@ -877,13 +878,16 @@ async function submitCustomRequest(mapping: CustomProviderSubmitMapping, opts: C
   const context = createCustomProviderContext(opts, profile)
   const method = mapping.method ?? 'POST'
   const contentType = mapping.contentType ?? 'json'
-  const path = appendQuery(mapping.path, renderQuery(mapping.query, context))
+  const query = isDoubaoSeedreamImageModel(profile.model) && mapping.query
+    ? Object.fromEntries(Object.entries(mapping.query).filter(([key]) => key !== 'moderation'))
+    : mapping.query
+  const path = appendQuery(mapping.path, renderQuery(query, context))
   const headers: Record<string, string> = { ...requestHeaders }
   let body: BodyInit | undefined
 
   if (method !== 'GET') {
     if (contentType === 'multipart') {
-      const formData = await createCustomMultipartBody(mapping, opts, context)
+      const formData = await createCustomMultipartBody(mapping, opts, context, profile.model)
       if (profile.responseFormatB64Json) {
         formData.append('response_format', 'b64_json')
       }
@@ -895,6 +899,9 @@ async function submitCustomRequest(mapping: CustomProviderSubmitMapping, opts: C
       )
       headers['Content-Type'] = 'application/json'
       const resolved = resolveTemplateValue(mapping.body ?? {}, context)
+      if (isDoubaoSeedreamImageModel(profile.model) && resolved && typeof resolved === 'object' && !Array.isArray(resolved)) {
+        delete (resolved as Record<string, unknown>).moderation
+      }
       if (profile.responseFormatB64Json && resolved && typeof resolved === 'object' && !Array.isArray(resolved)) {
         (resolved as Record<string, unknown>).response_format = 'b64_json'
       }

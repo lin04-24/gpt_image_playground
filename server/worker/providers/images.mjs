@@ -7,6 +7,10 @@ const SENSITIVE_KEY = /api.?key|secret|token|authorization|password|cookie/i
 const MAX_REMOTE_IMAGE_BYTES = Number(process.env.UPSTREAM_IMAGE_MAX_BYTES || 100 * 1024 * 1024)
 const REMOTE_IMAGE_TIMEOUT_MS = Number(process.env.UPSTREAM_IMAGE_TIMEOUT_MS || 120_000)
 
+function isDoubaoSeedreamImageModel(model) {
+  return String(model || '').trim().toLowerCase().startsWith('doubao-seedream-')
+}
+
 function getByPath(source, path) {
   if (!path) return source
   return path.split('.').filter(Boolean).reduce((current, key) => {
@@ -198,7 +202,7 @@ async function openAIImages(opts) {
     form.append('size', opts.params.size || 'auto')
     form.append('quality', opts.params.quality || 'auto')
     form.append('output_format', opts.params.output_format || 'png')
-    form.append('moderation', opts.params.moderation || 'auto')
+    if (!isDoubaoSeedreamImageModel(opts.model)) form.append('moderation', opts.params.moderation || 'auto')
     if (opts.params.n > 1) form.append('n', String(opts.params.n))
     if (opts.params.output_format !== 'png' && opts.params.output_compression != null) form.append('output_compression', String(opts.params.output_compression))
     for (let idx = 0; idx < opts.inputImages.length; idx += 1) {
@@ -215,7 +219,7 @@ async function openAIImages(opts) {
       quality: opts.params.quality,
       output_format: opts.params.output_format,
       output_compression: opts.params.output_format === 'png' ? undefined : opts.params.output_compression,
-      moderation: opts.params.moderation,
+      ...(!isDoubaoSeedreamImageModel(opts.model) ? { moderation: opts.params.moderation } : {}),
       n: opts.params.n || 1,
       ...(opts.responseFormatB64Json ? { response_format: 'b64_json' } : {}),
     }
@@ -254,7 +258,7 @@ async function openAIResponses(opts) {
       quality: opts.params.quality,
       output_format: opts.params.output_format,
       output_compression: opts.params.output_format === 'png' ? undefined : opts.params.output_compression,
-      moderation: opts.params.moderation,
+      ...(!isDoubaoSeedreamImageModel(opts.model) ? { moderation: opts.params.moderation } : {}),
       ...(maskDataUrl ? { input_image_mask: { image_url: maskDataUrl } } : {}),
     }
     const body = { model: opts.model || 'gpt-5.6-sol', input, tools: [tool], tool_choice: 'required', ...(opts.reasoningEffort ? { reasoning: { effort: opts.reasoningEffort } } : {}) }
@@ -327,7 +331,7 @@ function customContext(opts) {
   return {
     profile: { id: opts.profileId, name: opts.profileName, provider: opts.provider, baseUrl: opts.baseUrl, model: opts.model },
     prompt: opts.prompt,
-    params: opts.params,
+    params: isDoubaoSeedreamImageModel(opts.model) ? { ...opts.params, moderation: undefined } : opts.params,
     inputImages: { dataUrls: opts.inputImages.map((image) => dataUrl(image.buffer, image.mimeType)), count: opts.inputImages.length },
     mask: { dataUrl: opts.mask ? dataUrl(opts.mask.buffer, opts.mask.mimeType) : undefined },
   }
@@ -335,7 +339,7 @@ function customContext(opts) {
 
 async function customSubmit(opts, mapping) {
   const context = customContext(opts)
-  const query = mapping.query ? Object.fromEntries(Object.entries(mapping.query).map(([key, value]) => [key, String(resolveTemplateValue(value, context))]).filter(([, value]) => value !== 'undefined' && value !== 'null' && value !== '')) : undefined
+  const query = mapping.query ? Object.fromEntries(Object.entries(mapping.query).filter(([key]) => !isDoubaoSeedreamImageModel(opts.model) || key !== 'moderation').map(([key, value]) => [key, String(resolveTemplateValue(value, context))]).filter(([, value]) => value !== 'undefined' && value !== 'null' && value !== '')) : undefined
   const url = buildUrl(opts.baseUrl, appendQuery(mapping.path, query))
   const headers = opts.apiKey ? { Authorization: `Bearer ${opts.apiKey}` } : {}
   let body
@@ -344,6 +348,7 @@ async function customSubmit(opts, mapping) {
       const form = new FormData()
       const fields = resolveTemplateValue(mapping.body || {}, context)
       for (const [key, value] of Object.entries(fields || {})) {
+        if (isDoubaoSeedreamImageModel(opts.model) && key === 'moderation') continue
         for (const item of Array.isArray(value) ? value : [value]) form.append(key, String(item))
       }
       for (const file of mapping.files || []) {
@@ -359,7 +364,10 @@ async function customSubmit(opts, mapping) {
       body = form
     } else {
       headers['Content-Type'] = 'application/json'
-      body = JSON.stringify(resolveTemplateValue(mapping.body || {}, context))
+      const resolved = resolveTemplateValue(mapping.body || {}, context)
+      body = JSON.stringify(isDoubaoSeedreamImageModel(opts.model) && resolved && typeof resolved === 'object' && !Array.isArray(resolved)
+        ? Object.fromEntries(Object.entries(resolved).filter(([key]) => key !== 'moderation'))
+        : resolved)
     }
   }
   return fetchJson(url, { method: mapping.method || 'POST', headers, body }, opts.timeout)
