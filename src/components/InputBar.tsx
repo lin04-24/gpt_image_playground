@@ -308,6 +308,7 @@ export default function InputBar() {
   const [attachHover, setAttachHover] = useState(false)
   const [imageHintId, setImageHintId] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [drawerElevated, setDrawerElevated] = useState(false)
   const [showSizePicker, setShowSizePicker] = useState(false)
   const [maskPreviewUrl, setMaskPreviewUrl] = useState('')
   const [imageDragIndex, setImageDragIndex] = useState<number | null>(null)
@@ -326,7 +327,11 @@ export default function InputBar() {
   const [cursorPos, setCursorPos] = useState(0)
   const [menuLeft, setMenuLeft] = useState(0)
 
+  const drawerElevatedRef = useRef(false)
+  drawerElevatedRef.current = drawerElevated
+
   const updateInputBarClearance = useCallback(() => {
+    if (drawerElevatedRef.current) return
     const bar = cardRef.current?.closest<HTMLElement>('[data-input-bar]')
     if (!bar) return
 
@@ -334,6 +339,10 @@ export default function InputBar() {
     const clearance = Math.max(0, window.innerHeight - rect.top)
     document.documentElement.style.setProperty('--input-bar-clearance', `${Math.ceil(clearance)}px`)
   }, [])
+
+  useEffect(() => {
+    if (!drawerElevated) updateInputBarClearance()
+  }, [drawerElevated, updateInputBarClearance])
 
   useLayoutEffect(() => {
     const bar = cardRef.current?.closest<HTMLElement>('[data-input-bar]')
@@ -1410,22 +1419,8 @@ export default function InputBar() {
     batchCount > 1 ? `批次 ${batchCount}` : null,
   ].filter(Boolean).join(' · ')
 
-  return (
-    <>
-      <DragUploadOverlay visible={isDragging} atImageLimit={atImageLimit} maxImages={API_MAX_IMAGES} />
-
-      {showSizePicker && (
-        <SizePickerModal
-          currentSize={isFalTextToImage && params.size === 'auto' ? DEFAULT_FAL_IMAGE_SIZE : params.size}
-          onSelect={(size) => setParams({ size })}
-          onClose={() => setShowSizePicker(false)}
-          allowAuto={!isFalTextToImage}
-          codexCli={activeProfile.codexCli}
-        />
-      )}
-
-      <GenerationSheetDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)}>
-        <div data-input-bar>
+  const drawerContent = (
+    <div>
           {/* 输入图片行 */}
           {inputImages.length > 0 && renderImageThumbs()}
 
@@ -1573,35 +1568,6 @@ export default function InputBar() {
             <div className="mt-3">
               {renderParams('grid-cols-2 sm:grid-cols-3 md:grid-cols-6')}
             </div>
-            <div className="mt-3 flex items-center justify-between gap-3 border-t border-gray-100/80 pt-3 dark:border-white/[0.06]">
-              <span className="hidden sm:inline text-[11px] text-gray-400 dark:text-gray-500">
-                {settings.enterSubmit
-                  ? '按 Enter 提交，Shift + Enter 换行'
-                  : /Mac|iPod|iPhone|iPad/.test(navigator.platform)
-                    ? '按 ⌘ + Enter 提交，Enter 换行'
-                    : '按 Ctrl + Enter 提交，Enter 换行'}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  if (hasSubmitApiConfig) {
-                    setDrawerOpen(false)
-                    submitCurrentMode()
-                    return
-                  }
-                  setDrawerOpen(false)
-                  setShowSettings(true)
-                }}
-                disabled={hasSubmitApiConfig ? !canSubmit : false}
-                aria-label={submitButtonAriaLabel}
-                className="flex h-10 w-full sm:w-auto sm:min-w-[120px] items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 text-xs font-medium text-white shadow-sm transition-all hover:bg-gray-700 hover:shadow active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-gray-300 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white dark:disabled:bg-white/[0.06]"
-              >
-                <span>{hasSubmitApiConfig ? (maskDraft ? '遮罩编辑' : '生成图像') : '前往配置 API'}</span>
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                </svg>
-              </button>
-            </div>
           </div>
 
           <input
@@ -1620,69 +1586,125 @@ export default function InputBar() {
             className="hidden"
             onChange={handleFileUpload}
           />
-        </div>
-      </GenerationSheetDrawer>
+    </div>
+  )
 
-      {/* 底部悬浮操作条：左半边打开参数抽屉，右半边发送生图请求 */}
-      <div data-input-bar className="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 w-full max-w-4xl px-3 sm:px-4">
-        <InputBatchBars
-          showFavoriteCollectionBatchBar={showFavoriteCollectionBatchBar}
-          showTaskBatchBar={showTaskBatchBar}
-          selectedFavoriteCollectionCount={selectedFavoriteCollectionIds.length}
-          selectedTaskIds={selectedTaskIds}
-          tasks={tasks}
-          clearFavoriteCollectionSelection={clearFavoriteCollectionSelection}
-          onSelectAllVisibleFavoriteCollections={handleSelectAllVisibleFavoriteCollections}
-          onInvertVisibleFavoriteCollections={handleInvertVisibleFavoriteCollections}
-          onDownloadSelectedFavoriteCollections={handleDownloadSelectedFavoriteCollections}
-          onDeleteSelectedFavoriteCollections={handleDeleteSelectedFavoriteCollections}
-          clearSelection={clearSelection}
-          onSelectAllVisibleTasks={handleSelectAllVisibleTasks}
-          onInvertVisibleTasks={handleInvertVisibleTasks}
-          onToggleFavorite={handleToggleFavorite}
-          onDownloadSelected={handleDownloadSelected}
-          onDeleteSelected={handleDeleteSelected}
+  const drawerFooterHint = (
+    <span className="text-[11px] text-gray-400 dark:text-gray-500">
+      <span className="hidden sm:inline">
+        {settings.enterSubmit
+          ? '按 Enter 提交，Shift + Enter 换行'
+          : /Mac|iPod|iPhone|iPad/.test(navigator.platform)
+            ? '按 ⌘ + Enter 提交，Enter 换行'
+            : '按 Ctrl + Enter 提交，Enter 换行'}
+      </span>
+      <span className="sm:hidden">点击空白处收起</span>
+    </span>
+  )
+
+  const collapsedTrigger = (
+    <button
+      type="button"
+      onClick={() => setDrawerOpen(true)}
+      aria-expanded={drawerOpen}
+      aria-label="打开生图参数抽屉"
+      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl sm:rounded-full px-3 py-1.5 text-left transition-colors hover:bg-gray-100/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:hover:bg-white/[0.05]"
+    >
+      <svg className="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+      </svg>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-medium text-gray-700 dark:text-gray-200">{maskDraft ? '遮罩编辑' : '生图参数'}</span>
+        <span className="block truncate text-[11px] text-gray-400 dark:text-gray-500">{pillSummary}</span>
+      </span>
+      {inputImages.length > 0 && (
+        <span className="shrink-0 rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-300">
+          {maskDraft ? `1+${referenceImages.length}` : inputImages.length} 图
+        </span>
+      )}
+    </button>
+  )
+
+  const submitActionButton = (
+    <div
+      className="relative flex items-center"
+      onMouseEnter={() => setSubmitHover(true)}
+      onMouseLeave={() => setSubmitHover(false)}
+    >
+      <ButtonTooltip visible={!hasSubmitApiConfig && submitHover} text={submitTooltipText} />
+      <button
+        type="button"
+        onClick={() => {
+          setDrawerOpen(false)
+          if (hasSubmitApiConfig) {
+            submitCurrentMode()
+            return
+          }
+          setShowSettings(true)
+        }}
+        disabled={hasSubmitApiConfig ? !canSubmit : false}
+        aria-label={submitButtonAriaLabel}
+        className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white shadow-sm transition-all hover:bg-gray-700 hover:shadow active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:active:scale-100 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white dark:disabled:bg-white/[0.06] disabled:opacity-60"
+      >
+        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+        </svg>
+      </button>
+    </div>
+  )
+
+  return (
+    <>
+      <DragUploadOverlay visible={isDragging} atImageLimit={atImageLimit} maxImages={API_MAX_IMAGES} />
+
+      {showSizePicker && (
+        <SizePickerModal
+          currentSize={isFalTextToImage && params.size === 'auto' ? DEFAULT_FAL_IMAGE_SIZE : params.size}
+          onSelect={(size) => setParams({ size })}
+          onClose={() => setShowSizePicker(false)}
+          allowAuto={!isFalTextToImage}
+          codexCli={activeProfile.codexCli}
         />
-        <div ref={cardRef} className="flex items-stretch rounded-2xl sm:rounded-full bg-white/70 dark:bg-gray-900/70 backdrop-blur-2xl max-sm:backdrop-blur-none max-sm:bg-white/95 max-sm:dark:bg-gray-900/95 border border-white/50 dark:border-white/[0.08] shadow-[0_8px_30px_rgb(0,0,0,0.08)] dark:shadow-[0_8px_30px_rgb(0,0,0,0.3)] p-1.5 ring-1 ring-black/5 dark:ring-white/10">
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="打开生图参数抽屉"
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl sm:rounded-full px-3 py-1.5 text-left transition-colors hover:bg-gray-100/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 dark:hover:bg-white/[0.05]"
-          >
-            <svg className="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
-            </svg>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-medium text-gray-700 dark:text-gray-200">{maskDraft ? '遮罩编辑' : '生图参数'}</span>
-              <span className="block truncate text-[11px] text-gray-400 dark:text-gray-500">{pillSummary}</span>
-            </span>
-            {inputImages.length > 0 && (
-              <span className="shrink-0 rounded-full bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-600 dark:text-blue-300">
-                {maskDraft ? `1+${referenceImages.length}` : inputImages.length} 图
-              </span>
-            )}
-          </button>
-          <div className="my-2 w-px self-stretch bg-gray-200/80 dark:bg-white/[0.08]" aria-hidden="true" />
-          <div
-            className="relative flex items-center pl-1 pr-0.5"
-            onMouseEnter={() => setSubmitHover(true)}
-            onMouseLeave={() => setSubmitHover(false)}
-          >
-            <ButtonTooltip visible={!hasSubmitApiConfig && submitHover} text={submitTooltipText} />
-            <button
-              type="button"
-              onClick={() => hasSubmitApiConfig ? submitCurrentMode() : setShowSettings(true)}
-              disabled={hasSubmitApiConfig ? !canSubmit : false}
-              aria-label={submitButtonAriaLabel}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white shadow-sm transition-all hover:bg-gray-700 hover:shadow active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:active:scale-100 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white dark:disabled:bg-white/[0.06] disabled:opacity-60"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-              </svg>
-            </button>
-          </div>
+      )}
+
+      {/* 底部悬浮操作条：点击左半边向上弹性展开为完整编辑卡片，保留右下角圆形发送按钮 */}
+      <div
+        data-input-bar
+        className={`fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 w-full max-w-4xl px-3 sm:px-4 ${
+          drawerElevated ? 'z-[65]' : 'z-30'
+        }`}
+      >
+        <div className={drawerElevated ? 'hidden' : 'relative z-0'}>
+          <InputBatchBars
+            showFavoriteCollectionBatchBar={showFavoriteCollectionBatchBar}
+            showTaskBatchBar={showTaskBatchBar}
+            selectedFavoriteCollectionCount={selectedFavoriteCollectionIds.length}
+            selectedTaskIds={selectedTaskIds}
+            tasks={tasks}
+            clearFavoriteCollectionSelection={clearFavoriteCollectionSelection}
+            onSelectAllVisibleFavoriteCollections={handleSelectAllVisibleFavoriteCollections}
+            onInvertVisibleFavoriteCollections={handleInvertVisibleFavoriteCollections}
+            onDownloadSelectedFavoriteCollections={handleDownloadSelectedFavoriteCollections}
+            onDeleteSelectedFavoriteCollections={handleDeleteSelectedFavoriteCollections}
+            clearSelection={clearSelection}
+            onSelectAllVisibleTasks={handleSelectAllVisibleTasks}
+            onInvertVisibleTasks={handleInvertVisibleTasks}
+            onToggleFavorite={handleToggleFavorite}
+            onDownloadSelected={handleDownloadSelected}
+            onDeleteSelected={handleDeleteSelected}
+          />
         </div>
+        <GenerationSheetDrawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          onElevatedChange={setDrawerElevated}
+          cardRef={cardRef}
+          collapsedContent={collapsedTrigger}
+          footerHint={drawerFooterHint}
+          actionButton={submitActionButton}
+        >
+          {drawerContent}
+        </GenerationSheetDrawer>
       </div>
     </>
   )

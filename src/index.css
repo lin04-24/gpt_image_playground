@@ -335,6 +335,7 @@ html.reduce-motion *::after {
   animation-delay: 0ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+  transition-delay: 0ms !important;
   scroll-behavior: auto !important;
 }
 
@@ -499,6 +500,18 @@ input[type="number"] {
 }
 .collapse-section.collapsed > .collapse-inner {
   overflow: hidden;
+}
+
+/* 生图参数展开卡片：最大高度避开顶部安全区与底部边距 */
+.generation-drawer-panel {
+  max-height: min(80vh, calc(100vh - 2.5rem - var(--safe-area-top)));
+  max-height: min(80dvh, calc(100dvh - 2.5rem - var(--safe-area-top)));
+}
+@media (min-width: 640px) {
+  .generation-drawer-panel {
+    max-height: min(80vh, calc(100vh - 3.5rem - var(--safe-area-top)));
+    max-height: min(80dvh, calc(100dvh - 3.5rem - var(--safe-area-top)));
+  }
 }
 
 /* 下拉菜单：向下展开（参考 FAB 岛的弹性膨胀形变） */
