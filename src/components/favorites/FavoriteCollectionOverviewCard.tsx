@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SVGProps } from 'react'
 import type { TaskRecord, FavoriteCollection } from '../../types'
+import { useStore } from '../../store'
 import { ensureImageThumbnailCached, ensureImageThumbnailObjectUrl, subscribeImageThumbnail } from '../../lib/imageCache'
 import { TooltipButton as FavoriteActionButton } from '../TooltipButton'
 import { EditIcon, FavoriteIcon, TrashIcon } from '../icons'
@@ -14,12 +15,14 @@ function FolderIcon(props: SVGProps<SVGSVGElement>) {
 }
 
 function CoverThumbnail({ task }: { task?: TaskRecord }) {
+  const privacyMode = useStore((s) => s.settings.privacyMode)
   const [src, setSrc] = useState('')
   const imageId = task?.outputImages?.[0]
+  const hideThumbnailForPrivacy = privacyMode && Boolean(imageId)
 
   useEffect(() => {
     setSrc('')
-    if (!imageId) return
+    if (privacyMode || !imageId) return
     let cancelled = false
     const unsubscribe = subscribeImageThumbnail(imageId, (thumbnail) => {
       void ensureImageThumbnailObjectUrl(imageId).then((url) => {
@@ -37,8 +40,11 @@ function CoverThumbnail({ task }: { task?: TaskRecord }) {
       cancelled = true
       unsubscribe()
     }
-  }, [imageId])
+  }, [imageId, privacyMode])
 
+  if (hideThumbnailForPrivacy) {
+    return <div data-privacy-thumbnail className="h-full w-full bg-black" aria-label="隐私模式已隐藏缩略图" />
+  }
   if (src) return <img src={src} alt="" className="h-full w-full object-cover animate-fade-in" />
   return (
     <div className="flex h-full w-full items-center justify-center bg-yellow-50 text-yellow-500 dark:bg-[#2a2211] dark:text-yellow-500">

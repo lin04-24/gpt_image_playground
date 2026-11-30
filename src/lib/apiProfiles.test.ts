@@ -817,6 +817,12 @@ describe('custom providers', () => {
     expect(normalizeSettings({ allowPromptRewrite: true }).allowPromptRewrite).toBe(true)
   })
 
+  it('disables privacy mode by default', () => {
+    expect(DEFAULT_SETTINGS.privacyMode).toBe(false)
+    expect(normalizeSettings({}).privacyMode).toBe(false)
+    expect(normalizeSettings({ privacyMode: true }).privacyMode).toBe(true)
+  })
+
   it('restores OpenAI-compatible URL after switching through fal.ai', () => {
     const openaiProfile = createDefaultOpenAIProfile({
       baseUrl: 'https://api.compat.example.com/v1',

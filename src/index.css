@@ -681,3 +681,98 @@ html.reduce-motion .animate-context-menu-in {
   isolation: isolate;
   -webkit-mask-image: -webkit-radial-gradient(white, black);
 }
+
+/*
+ * 生图按钮反馈动效
+ * From Uiverse.io by cssbuttons-io - https://uiverse.io/cssbuttons-io/friendly-dragon-76
+ * MIT License, Copyright (c) cssbuttons-io (cssbuttons.io)
+ */
+.generate-submit-btn {
+  position: relative;
+  transition: transform 0.2s, box-shadow 0.2s, background-color 0.2s, opacity 0.2s;
+}
+
+.generate-submit-btn:not(:disabled):hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+}
+
+.generate-submit-btn:not(:disabled):active {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 10px rgba(0, 0, 0, 0.2);
+}
+
+.generate-submit-btn::after {
+  content: '';
+  display: inline-block;
+  height: 100%;
+  width: 100%;
+  border-radius: 100px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: inherit;
+  opacity: 1;
+  transform: scale(1);
+}
+
+.generate-submit-btn:disabled::after {
+  opacity: 0;
+}
+
+.generate-submit-btn:not(:disabled):hover::after {
+  transform: scaleX(1.4) scaleY(1.6);
+  opacity: 0;
+  transition: transform 0.4s, opacity 0.4s;
+}
+
+@keyframes generate-submit-btn-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scaleX(1.4) scaleY(1.6);
+    opacity: 0;
+  }
+}
+
+.generate-submit-btn.is-clicked::after {
+  background-color: #18181b;
+  animation: generate-submit-btn-pulse 0.4s ease-out forwards;
+}
+
+@media (prefers-color-scheme: dark) {
+  .generate-submit-btn:not(:disabled):hover {
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45);
+  }
+
+  .generate-submit-btn:not(:disabled):active {
+    box-shadow: 0 5px 10px rgba(0, 0, 0, 0.35);
+  }
+
+  .generate-submit-btn.is-clicked::after {
+    background-color: #f4f4f5;
+  }
+}
+
+/*
+ * 生图参数栏滚动收缩/扩张动效（参考药丸↔圆形按钮弹性变形）
+ * From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/thin-duck-22
+ * MIT License, Copyright (c) vinodjangid07 (Vinod Jangid)
+ */
+.generation-sheet-card {
+  transform-origin: right center;
+}
+
+.generation-sheet-card.is-compact {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 9999px;
+}
+
+.generation-sheet-card.is-compact-morphing {
+  transition: background-color 300ms ease, box-shadow 300ms ease;
+}

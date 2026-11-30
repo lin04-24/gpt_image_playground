@@ -28,21 +28,34 @@ function mockMatchMedia(matches = false) {
   })
 }
 
-function mockElementHeight(el: HTMLElement, height: number) {
+function mockElementRect(el: HTMLElement, width: number, height: number) {
   Object.defineProperty(el, 'getBoundingClientRect', {
     configurable: true,
     value: () => ({
-      width: 600,
+      width,
       height,
       top: 0,
       left: 0,
       bottom: height,
-      right: 600,
+      right: width,
       x: 0,
       y: 0,
       toJSON: () => {},
     }),
   })
+}
+
+function mockElementHeight(el: HTMLElement, height: number) {
+  mockElementRect(el, 600, height)
+}
+
+function setScrollY(value: number) {
+  Object.defineProperty(window, 'scrollY', {
+    configurable: true,
+    writable: true,
+    value,
+  })
+  window.dispatchEvent(new Event('scroll'))
 }
 
 describe('GenerationSheetDrawer', () => {
@@ -60,6 +73,9 @@ describe('GenerationSheetDrawer', () => {
     })
     vi.useFakeTimers()
     mockMatchMedia(false)
+    Object.defineProperty(window, 'scrollY', { configurable: true, writable: true, value: 0 })
+    Object.defineProperty(window, 'innerHeight', { configurable: true, writable: true, value: 800 })
+    Object.defineProperty(document.documentElement, 'scrollHeight', { configurable: true, value: 2400 })
     if (!globalThis.ResizeObserver) {
       globalThis.ResizeObserver = class {
         observe() {}
@@ -266,5 +282,233 @@ describe('GenerationSheetDrawer', () => {
     })
     expect(trigger.getAttribute('aria-expanded')).toBe('false')
     expect(container.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('生图按钮包含反馈动效类并在点击后触发瞬时 is-clicked 状态，且闭合态不裁剪外溢光晕', () => {
+    useStore.setState({ prompt: '一只橘猫' })
+
+    act(() => {
+      root.render(<InputBar />)
+    })
+
+    const bar = container.querySelector('[data-input-bar]') as HTMLDivElement
+    const card = bar.lastElementChild as HTMLDivElement
+    const submitButton = container.querySelector('button[aria-label="生成图像"], button[aria-label="请先配置 API"]') as HTMLButtonElement
+    expect(submitButton).toBeTruthy()
+    expect(submitButton.className).toContain('generate-submit-btn')
+    expect(submitButton.className).not.toContain('is-clicked')
+    expect(card.className).not.toContain('overflow-hidden')
+
+    act(() => {
+      submitButton.click()
+    })
+
+    expect(submitButton.className).toContain('is-clicked')
+
+    act(() => {
+      vi.advanceTimersByTime(450)
+    })
+
+    expect(submitButton.className).not.toContain('is-clicked')
+  })
+
+  it('向下浏览时收缩生图参数栏，持续向下刷新 5s 倒计时，暂停 5s 后自动恢复展开', () => {
+    useStore.setState({ prompt: '一只橘猫' })
+
+    act(() => {
+      root.render(<InputBar />)
+    })
+
+    const bar = container.querySelector('[data-input-bar]') as HTMLDivElement
+    const card = bar.lastElementChild as HTMLDivElement
+    const collapsedLayer = card.children[0] as HTMLDivElement
+    const compactClip = collapsedLayer.children[0] as HTMLDivElement
+    const submitButton = container.querySelector('button[aria-label="生成图像"], button[aria-label="请先配置 API"]') as HTMLButtonElement
+
+    expect(card.dataset.compact).toBeUndefined()
+    expect(bar.className).toContain('pointer-events-none')
+
+    // 向下滚动超过阈值后收缩至右侧生图按钮
+    act(() => {
+      setScrollY(120)
+    })
+
+    expect(card.dataset.compact).toBe('true')
+    expect(compactClip.getAttribute('aria-hidden')).toBe('true')
+    expect(submitButton.disabled).toBe(false)
+
+    // 3s 后继续向下浏览应刷新 5s 计时器
+    act(() => {
+      vi.advanceTimersByTime(3000)
+      setScrollY(240)
+    })
+    expect(card.dataset.compact).toBe('true')
+
+    // 距上次向下滚动过去 4.9s 仍保持收缩
+    act(() => {
+      vi.advanceTimersByTime(4900)
+    })
+    expect(card.dataset.compact).toBe('true')
+
+    // 暂停满 5s 后自动恢复展开
+    act(() => {
+      vi.advanceTimersByTime(150)
+    })
+    expect(card.dataset.compact).toBeUndefined()
+    expect(compactClip.getAttribute('aria-hidden')).toBe('false')
+  })
+
+  it('向上浏览立即展开生图参数栏，触底回弹越界不误触展开', () => {
+    act(() => {
+      root.render(<InputBar />)
+    })
+
+    const bar = container.querySelector('[data-input-bar]') as HTMLDivElement
+    const card = bar.lastElementChild as HTMLDivElement
+
+    act(() => {
+      setScrollY(600)
+    })
+    expect(card.dataset.compact).toBe('true')
+
+    // 模拟触底回弹（maxScroll = 2400 - 800 = 1600）：越界到 1630 再回弹到 1600 不应误判向上浏览
+    act(() => {
+      setScrollY(1630)
+      setScrollY(1600)
+    })
+    expect(card.dataset.compact).toBe('true')
+
+    // 真正向上滚动立即解除收缩态并取消 5s 计时
+    act(() => {
+      setScrollY(1560)
+    })
+    expect(card.dataset.compact).toBeUndefined()
+  })
+
+  it('支持弹簧动画收缩/扩张，并在快速上下切换时从当前位置优雅打断折返', () => {
+    const onClose = vi.fn()
+    const renderCompact = (compact: boolean, open = false) => {
+      root.render(
+        <GenerationSheetDrawer
+          open={open}
+          onClose={onClose}
+          compact={compact}
+          collapsedContent={<button type="button">生图参数</button>}
+          footerHint={<span>按 Enter 提交</span>}
+          actionButton={<button type="button" aria-label="生成图像">→</button>}
+        >
+          <div>展开内容</div>
+        </GenerationSheetDrawer>,
+      )
+    }
+
+    act(() => renderCompact(false))
+
+    const card = container.firstElementChild as HTMLDivElement
+    const collapsedLayer = card.children[0] as HTMLDivElement
+    const compactClip = collapsedLayer.children[0] as HTMLDivElement
+    const compactInner = compactClip.children[0] as HTMLDivElement
+    const actionWrap = card.children[2] as HTMLDivElement
+
+    mockElementRect(card, 600, 56)
+    mockElementRect(collapsedLayer, 600, 56)
+    mockElementRect(compactClip, 544, 44)
+    mockElementRect(actionWrap, 40, 40)
+
+    // 开始向下收缩
+    act(() => renderCompact(true))
+    expect(card.dataset.compact).toBe('true')
+    expect(card.className).toContain('is-compact-morphing')
+
+    // 推进约 6 帧（~96ms）到运动中段
+    act(() => {
+      vi.advanceTimersByTime(96)
+    })
+    const midShrinkWidth = parseFloat(card.style.width)
+    expect(midShrinkWidth).toBeGreaterThan(56)
+    expect(midShrinkWidth).toBeLessThan(580)
+    expect(parseFloat(compactInner.style.opacity)).toBeLessThan(1)
+
+    // 在收缩中途立即向上切换：从当前 midShrinkWidth 折返扩张，不跳变回 56px
+    act(() => renderCompact(false))
+    const immediateReverseWidth = parseFloat(card.style.width)
+    expect(Math.abs(immediateReverseWidth - midShrinkWidth)).toBeLessThan(20)
+
+    act(() => {
+      vi.advanceTimersByTime(112)
+    })
+    const expandingWidth = parseFloat(card.style.width)
+    expect(expandingWidth).toBeGreaterThan(midShrinkWidth)
+
+    // 再次快速打断：在扩张中途切回收缩
+    act(() => renderCompact(true))
+    act(() => {
+      vi.advanceTimersByTime(950)
+    })
+
+    // 最终稳定在圆形收纳态且不裁剪提交按钮外溢光晕
+    expect(card.dataset.compact).toBe('true')
+    expect(card.style.width).toBe('56px')
+    expect(card.style.borderRadius).toBe('9999px')
+    expect(actionWrap.style.bottom).toBe('8px')
+    expect(actionWrap.style.right).toBe('8px')
+    expect(card.className).toContain('is-compact')
+    expect(card.className).not.toContain('overflow-hidden')
+    expect(compactClip.className).toContain('invisible')
+
+    // 扩张回到原位并结算释放内联宽度
+    act(() => renderCompact(false))
+    act(() => {
+      vi.advanceTimersByTime(950)
+    })
+    expect(card.dataset.compact).toBeUndefined()
+    expect(card.style.width).toBe('')
+    expect(card.style.borderRadius).toBe('')
+    expect(card.style.transform).toBe('')
+  })
+
+  it('强制减动效开启时直接切换收缩态，打开参数抽屉时立即复位横向收缩', () => {
+    useStore.setState((state) => ({
+      settings: { ...state.settings, respectReducedMotion: true },
+    }))
+    const onClose = vi.fn()
+    const renderCompact = (compact: boolean, open = false) => {
+      root.render(
+        <GenerationSheetDrawer
+          open={open}
+          onClose={onClose}
+          compact={compact}
+          collapsedContent={<button type="button">生图参数</button>}
+          footerHint={<span>按 Enter 提交</span>}
+          actionButton={<button type="button" aria-label="生成图像">→</button>}
+        >
+          <div>展开内容</div>
+        </GenerationSheetDrawer>,
+      )
+    }
+
+    act(() => renderCompact(false))
+
+    const card = container.firstElementChild as HTMLDivElement
+    const collapsedLayer = card.children[0] as HTMLDivElement
+    const compactClip = collapsedLayer.children[0] as HTMLDivElement
+    const actionWrap = card.children[2] as HTMLDivElement
+    mockElementRect(card, 600, 56)
+    mockElementRect(collapsedLayer, 600, 56)
+    mockElementRect(compactClip, 544, 44)
+    mockElementRect(actionWrap, 40, 40)
+
+    // 减动效模式立即进入最终收纳态，无需等待 rAF
+    act(() => renderCompact(true))
+    expect(card.className).toContain('is-compact')
+    expect(card.className).not.toContain('is-compact-morphing')
+    expect(card.style.width).toBe('56px')
+    expect(card.style.borderRadius).toBe('9999px')
+
+    // 抽屉打开时立即清理横向收缩样式恢复全宽
+    act(() => renderCompact(true, true))
+    expect(card.dataset.compact).toBeUndefined()
+    expect(card.style.width).toBe('')
+    expect(card.style.borderRadius).toBe('')
   })
 })

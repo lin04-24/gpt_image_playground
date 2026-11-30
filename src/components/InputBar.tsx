@@ -12,6 +12,7 @@ import { getSafeBoundingClientRect } from '../lib/domRect'
 import { ALL_FAVORITES_COLLECTION_ID, getTaskFavoriteCollectionIds } from '../lib/favoriteState'
 import { getContentEditableCursor, getContentEditablePlainText, getContentEditableSelection, getMentionTagHtml, setContentEditableCursor, setContentEditableSelection, syncMentionTagSelection } from '../lib/contentEditableMentions'
 import { useHintTooltip } from '../hooks/useHintTooltip'
+import { useScrollCollapseBar } from '../hooks/useScrollCollapseBar'
 import { downloadImageEntriesAsZip, downloadImageIds, formatExportFileTime, getTaskOutputImageZipEntries } from '../lib/downloadImages'
 import SizePickerModal from './SizePickerModal'
 import { CloseIcon } from './icons'
@@ -305,10 +306,15 @@ export default function InputBar() {
   const [promptTall, setPromptTall] = useState(false)
   const [clearPromptHover, setClearPromptHover] = useState(false)
   const [submitHover, setSubmitHover] = useState(false)
+  const [submitPulsing, setSubmitPulsing] = useState(false)
+  const submitPulsingRef = useRef(false)
+  const submitPulseTimerRef = useRef<number | null>(null)
+  const submitPulseFrameRef = useRef<number | null>(null)
   const [attachHover, setAttachHover] = useState(false)
   const [imageHintId, setImageHintId] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [drawerElevated, setDrawerElevated] = useState(false)
+  const barCompact = useScrollCollapseBar(drawerElevated)
   const [showSizePicker, setShowSizePicker] = useState(false)
   const [maskPreviewUrl, setMaskPreviewUrl] = useState('')
   const [imageDragIndex, setImageDragIndex] = useState<number | null>(null)
@@ -407,6 +413,42 @@ export default function InputBar() {
   const submitTooltipText = '尚未完成 API 配置，请在右上角设置中进行'
   const promptPlaceholder = '描述你想生成的图片，可输入 @ 来指定参考图...'
   const submitCurrentMode = useCallback(() => void submitTask(), [])
+  const triggerSubmitPulse = useCallback(() => {
+    if (submitPulseTimerRef.current != null) {
+      window.clearTimeout(submitPulseTimerRef.current)
+      submitPulseTimerRef.current = null
+    }
+    if (submitPulseFrameRef.current != null) {
+      window.cancelAnimationFrame(submitPulseFrameRef.current)
+      submitPulseFrameRef.current = null
+    }
+    const scheduleReset = () => {
+      submitPulseTimerRef.current = window.setTimeout(() => {
+        submitPulseTimerRef.current = null
+        submitPulsingRef.current = false
+        setSubmitPulsing(false)
+      }, 420)
+    }
+    if (!submitPulsingRef.current) {
+      submitPulsingRef.current = true
+      setSubmitPulsing(true)
+      scheduleReset()
+      return
+    }
+    submitPulsingRef.current = false
+    setSubmitPulsing(false)
+    submitPulseFrameRef.current = window.requestAnimationFrame(() => {
+      submitPulseFrameRef.current = null
+      submitPulsingRef.current = true
+      setSubmitPulsing(true)
+      scheduleReset()
+    })
+  }, [])
+
+  useEffect(() => () => {
+    if (submitPulseTimerRef.current != null) window.clearTimeout(submitPulseTimerRef.current)
+    if (submitPulseFrameRef.current != null) window.cancelAnimationFrame(submitPulseFrameRef.current)
+  }, [])
   const syncPromptFromContentEditable = useCallback(() => {
     const el = textareaRef.current
     if (!el) return
@@ -1635,6 +1677,7 @@ export default function InputBar() {
       <button
         type="button"
         onClick={() => {
+          triggerSubmitPulse()
           setDrawerOpen(false)
           if (hasSubmitApiConfig) {
             submitCurrentMode()
@@ -1644,7 +1687,7 @@ export default function InputBar() {
         }}
         disabled={hasSubmitApiConfig ? !canSubmit : false}
         aria-label={submitButtonAriaLabel}
-        className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white shadow-sm transition-all hover:bg-gray-700 hover:shadow active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:bg-gray-300 disabled:active:scale-100 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white dark:disabled:bg-white/[0.06] disabled:opacity-60"
+        className={`generate-submit-btn ${submitPulsing ? 'is-clicked ' : ''}flex h-10 w-10 items-center justify-center rounded-full bg-gray-900 text-white shadow-sm hover:bg-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 disabled:cursor-not-allowed disabled:bg-gray-300 dark:bg-gray-100 dark:text-gray-900 dark:hover:bg-white dark:disabled:bg-white/[0.06] disabled:opacity-60`}
       >
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
@@ -1671,7 +1714,7 @@ export default function InputBar() {
       <div
         data-input-bar
         className={`fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 w-full max-w-4xl px-3 sm:px-4 ${
-          drawerElevated ? 'z-[65]' : 'z-30'
+          drawerElevated ? 'z-[65]' : 'pointer-events-none z-30'
         }`}
       >
         <div className={drawerElevated ? 'hidden' : 'relative z-0'}>
@@ -1698,6 +1741,7 @@ export default function InputBar() {
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
           onElevatedChange={setDrawerElevated}
+          compact={barCompact}
           cardRef={cardRef}
           collapsedContent={collapsedTrigger}
           footerHint={drawerFooterHint}

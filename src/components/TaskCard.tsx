@@ -80,6 +80,7 @@ function TaskCard({
   const [streamPreviewLoaded, setStreamPreviewLoaded] = useState(false)
   const toggleTaskSelection = useStore((s) => s.toggleTaskSelection)
   const alwaysShowRetryButton = useStore((s) => s.settings.alwaysShowRetryButton)
+  const privacyMode = useStore((s) => s.settings.privacyMode)
   const openFavoritePicker = useStore((s) => s.openFavoritePicker)
   const streamPreviewSrc = useStore((s) => s.streamPreviews[task.id] || '')
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
@@ -283,6 +284,7 @@ function TaskCard({
   // 加载缩略图。按图片 id 触发而非 outputImages 数组引用：后端同步会用新对象整体替换任务列表，
   // 若按引用重跑会先把 thumbSrc 清空，导致整页缩略图集体闪烁一帧。
   const coverImageId = task.outputImages?.[0] ?? ''
+  const hideThumbnailForPrivacy = privacyMode && task.status === 'done' && Boolean(coverImageId)
   useEffect(() => {
     let cancelled = false
     let unsubscribe: (() => void) | undefined
@@ -298,7 +300,7 @@ function TaskCard({
       }
     }
 
-    if (!coverImageId) {
+    if (privacyMode || !coverImageId) {
       setThumbSrc('')
       setCoverRatio('')
       setCoverSize('')
@@ -316,7 +318,7 @@ function TaskCard({
       cancelled = true
       unsubscribe?.()
     }
-  }, [coverImageId])
+  }, [coverImageId, privacyMode])
 
   const duration = (() => {
     let seconds: number
@@ -452,7 +454,7 @@ function TaskCard({
       <div className="flex h-36 min-[380px]:h-40">
         {/* 左侧图片区域 */}
         <div className="w-32 min-w-[8rem] min-[380px]:w-40 min-[380px]:min-w-[10rem] h-full bg-gray-100 dark:bg-black/20 relative flex items-center justify-center overflow-hidden flex-shrink-0">
-          {task.status === 'running' && streamPreviewSrc && (
+          {!privacyMode && task.status === 'running' && streamPreviewSrc && (
             <>
               <img
                 src={streamPreviewSrc}
@@ -468,7 +470,7 @@ function TaskCard({
               )}
             </>
           )}
-          {(task.status === 'running' || isQueued) && (!streamPreviewSrc || !streamPreviewLoaded) && (
+          {(task.status === 'running' || isQueued) && (privacyMode || !streamPreviewSrc || !streamPreviewLoaded) && (
             <div className="flex flex-col items-center gap-2">
               <LottieLoading className="h-9 w-9" />
               <span className="text-xs text-gray-400 dark:text-gray-500">{isQueued ? '排队中...' : '生成中...'}</span>
@@ -514,7 +516,21 @@ function TaskCard({
               </span>
             </div>
           )}
-          {task.status === 'done' && thumbSrc && (
+          {hideThumbnailForPrivacy && (
+            <>
+              <div
+                data-privacy-thumbnail
+                className="h-full w-full bg-black"
+                aria-label="隐私模式已隐藏缩略图"
+              />
+              {(hasPartialOutputFailure || task.outputImages.length > 1) && (
+                <span className="absolute bottom-1.5 right-1.5 bg-white/15 text-white text-xs tabular-nums px-1.5 py-0.5 rounded backdrop-blur-sm">
+                  {hasPartialOutputFailure ? <>{requestedOutputCount} | <span className="font-semibold text-yellow-300">{outputSuccessCount}</span></> : task.outputImages.length}
+                </span>
+              )}
+            </>
+          )}
+          {!hideThumbnailForPrivacy && task.status === 'done' && thumbSrc && (
             <>
               <img
                 src={thumbSrc}
@@ -531,10 +547,10 @@ function TaskCard({
               )}
             </>
           )}
-          {task.status === 'done' && !thumbSrc && coverImageId && (
+          {!hideThumbnailForPrivacy && task.status === 'done' && !thumbSrc && coverImageId && (
             <div className="skeleton-shimmer h-full w-full bg-gray-200/70 dark:bg-white/[0.04]" aria-hidden="true" />
           )}
-          {task.status === 'done' && !thumbSrc && !coverImageId && (
+          {!hideThumbnailForPrivacy && task.status === 'done' && !thumbSrc && !coverImageId && (
             <svg
               className="w-8 h-8 text-gray-300"
               fill="none"
@@ -552,7 +568,7 @@ function TaskCard({
           {/* 运行中显示耗时，完成后显示封面图比例与分辨率标签 */}
           <div className="absolute top-1.5 left-1.5 flex items-center gap-1">
             {showRunningTimer || task.status !== 'done' || !coverRatio || !coverSize ? (
-              <span className="flex items-center gap-1 bg-black/50 text-white text-[10px] sm:text-xs tabular-nums px-1.5 py-0.5 rounded backdrop-blur-sm font-mono">
+              <span className={`flex items-center gap-1 text-white text-[10px] sm:text-xs tabular-nums px-1.5 py-0.5 rounded backdrop-blur-sm font-mono ${hideThumbnailForPrivacy ? 'bg-white/15' : 'bg-black/50'}`}>
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>

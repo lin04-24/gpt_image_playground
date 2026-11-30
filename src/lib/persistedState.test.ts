@@ -20,6 +20,7 @@ const settings = {
   taskCompletionNotification: false,
   skipTaskDeletionConfirmation: false,
   respectReducedMotion: true,
+  privacyMode: false,
   enterSubmit: false,
   zipDownloadRoutes: ['task-selection', 'favorite-collection-selection'],
   profiles: [],

@@ -113,6 +113,8 @@ export interface AppSettings {
   skipTaskDeletionConfirmation: boolean
   /** 无障碍：true 为强制减动效档位（不依赖系统设置）；false 时仍遵循系统"减少动态效果" */
   respectReducedMotion: boolean
+  /** 隐私模式：开启后首页卡片隐藏缩略图（纯黑占位），进入详情页后可查看 */
+  privacyMode: boolean
   enterSubmit: boolean
   zipDownloadRoutes: ZipDownloadRoute[]
   /** 生图入口当前选择的配置和模型，与设置页正在编辑的配置解耦 */

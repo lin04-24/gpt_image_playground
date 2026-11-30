@@ -187,6 +187,23 @@ export default function GeneralSettingsTab({
           </div>
         </div>
       </section>
+
+      <section className="rounded-2xl border border-gray-100 bg-gray-50/60 p-4 space-y-4 dark:border-white/[0.06] dark:bg-white/[0.02]">
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">隐私</h4>
+        <div className="block">
+          <div className="mb-1 flex items-center justify-between gap-3">
+            <span className="block text-sm text-gray-600 dark:text-gray-300">隐私模式</span>
+            <Switch
+              checked={draft.privacyMode}
+              onChange={() => commitSettings({ ...draft, privacyMode: !draft.privacyMode })}
+              ariaLabel="隐私模式"
+            />
+          </div>
+          <div data-selectable-text className="text-xs text-gray-500 dark:text-gray-500">
+            开启后，首页所有卡片不再显示已生成图片的缩略图（显示纯黑占位），点击进入详情页后可正常查看；未成功生成的任务仍显示原有状态。
+          </div>
+        </div>
+      </section>
     </div>
   )
 }
